@@ -152,7 +152,7 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
 
   // Flujo unificado: socio + selección de multa/aporte que se emite pendiente
   // o se cobra de inmediato desde la misma tabla.
-  const [socioId, setSocioId] = useState('');
+  const [socioIds, setSocioIds] = useState([]);
   const [filtroSocio, setFiltroSocio] = useState('');
   const [socios, setSocios] = useState([]);
   const [cargandoSocios, setCargandoSocios] = useState(false);
@@ -291,32 +291,46 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
     );
   }, [filtroSocio, socios]);
 
-  const socioElegido = useMemo(
-    () => socios.find((s) => String(s.id) === String(socioId)) || null,
-    [socios, socioId]
+  const sociosSeleccionados = useMemo(
+    () => socios.filter((s) => socioIds.includes(String(s.id))),
+    [socios, socioIds]
   );
+
+  const socioElegido = sociosSeleccionados[0] || null;
 
   /* ---------------------------------------------------------------------- */
   /* Selección de multas y aportes                                          */
   /* ---------------------------------------------------------------------- */
 
   const elegirSocio = (valor) => {
-    setSocioId(valor);
+    const id = String(valor);
+    setSocioIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
     setAlertaSocio(false);
     setError(null);
-    if (valor !== '') {
-      setFiltroSocio('');
-      setSociosAbierto(false);
-    } else {
-      setSociosAbierto(true);
-    }
+    setSociosAbierto(true);
   };
 
-  /** Exige un socio antes de abrir la selección de un rubro. */
+  const quitarSocio = (id) => {
+    setSocioIds((prev) => prev.filter((x) => String(x) !== String(id)));
+  };
+
+  const seleccionarTodosSocios = () => {
+    setSocioIds(socios.map((s) => String(s.id)));
+    setAlertaSocio(false);
+    setError(null);
+  };
+
+  const limpiarSocios = () => {
+    setSocioIds([]);
+    setFiltroSocio('');
+    setSociosAbierto(true);
+  };
+
+  /** Exige al menos un socio antes de abrir la selección de un rubro. */
   const verificarSocio = () => {
-    if (socioId) return true;
+    if (socioIds.length > 0) return true;
     setAlertaSocio(true);
-    setError('Seleccione un socio primero para registrar una multa o un aporte.');
+    setError('Seleccione al menos un socio para registrar una multa o un aporte.');
     document.getElementById('paso-socio')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return false;
   };
@@ -415,11 +429,12 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
 
   const confirmarLote = async () => {
     if (carrito.length === 0 || guardandoSeleccion) return;
-    if (!socioId) {
-      setErrorSeleccion('Seleccione un socio antes de continuar.');
+    if (socioIds.length === 0) {
+      setErrorSeleccion('Seleccione al menos un socio antes de continuar.');
       return;
     }
 
+    const ids = sociosSeleccionados.map((s) => Number(s.id));
     setGuardandoSeleccion(true);
     setErrorSeleccion(null);
     setError(null);
@@ -427,7 +442,7 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
     try {
       if (estadoSeleccion === 'pendiente') {
         const json = await deudasService.emitirLoteDeudas({
-          socioId: Number(socioId),
+          socioIds: ids,
           items: carrito,
         });
         setExito(json?.mensaje || `Lote de ${carrito.length} deudas emitidas en estado pendiente.`);
@@ -441,14 +456,13 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
         ].filter(Boolean).join(' · ');
 
         const json = await cobrosService.registrarCobroGrupal({
-          socioId: Number(socioId),
+          socioIds: ids,
           items: carrito,
           fechaCobro: hoy(),
           observaciones: referencia,
-          conceptoCobro: cobrosService.conceptoCobroGrupal(
-            carrito,
-            socioElegido?.nombre || ''
-          ),
+          conceptoCobro: ids.length === 1
+            ? cobrosService.conceptoCobroGrupal(carrito, socioElegido?.nombre || '')
+            : '',
           metodoPago,
           nroComprobante: comprobante.trim(),
           archivo: archivoComprobante,
@@ -503,7 +517,7 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
     if (!cobroInicial) return;
     setModo('multas');
     setFormAbierto(true);
-    if (cobroInicial.socioId != null) setSocioId(String(cobroInicial.socioId));
+    if (cobroInicial.socioId != null) setSocioIds([String(cobroInicial.socioId)]);
     const monto = Number(cobroInicial.monto) || 0;
     const item = {
       carritoId: `${Date.now()}-cobro-inicial`,
@@ -913,86 +927,127 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
                       <p className="font-mono text-[11px] text-amber-700 dark:text-amber-300">
                         No se pudo cargar el padrón de socios. Verifique su sesión e intente de nuevo.
                       </p>
-                    ) : socioElegido ? (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2.5">
-                        <p className="font-mono text-[11px] text-emerald-700 dark:text-emerald-200">
-                          <Check className="mr-1 inline h-3.5 w-3.5" />
-                          <strong className="text-slate-900 dark:text-white">{socioElegido.nombre}</strong>
-                          {socioElegido.correo ? ` · ${socioElegido.correo}` : ''}
-                          {socioElegido.rol ? ` · ${socioElegido.rol}` : ''}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => elegirSocio('')}
-                          className="font-mono text-[10px] font-bold text-amber-700 underline hover:text-amber-600 dark:text-amber-300 dark:hover:text-amber-200"
-                        >
-                          Cambiar socio
-                        </button>
-                      </div>
                     ) : (
-                      <div className="relative">
-                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                        <input
-                          id="caja-socio-filtro"
-                          type="text"
-                          value={filtroSocio}
-                          onChange={(e) => {
-                            setFiltroSocio(e.target.value);
-                            setSociosAbierto(true);
-                          }}
-                          onFocus={() => setSociosAbierto(true)}
-                          onBlur={() => window.setTimeout(() => setSociosAbierto(false), 150)}
-                          placeholder="Buscar socio por nombre o correo…"
-                          autoComplete="off"
-                          aria-expanded={sociosAbierto}
-                          aria-controls="lista-socios"
-                          className="w-full rounded-xl border bg-slate-50 dark:bg-slate-800 px-3 py-2.5 pl-9 pr-9 font-mono text-sm text-slate-900 dark:text-white border-slate-300 dark:border-slate-700 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
-                        />
-                        {filtroSocio !== '' && (
-                          <button
-                            type="button"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => setFiltroSocio('')}
-                            aria-label="Limpiar búsqueda de socios"
-                              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-500 hover:bg-slate-200 dark:text-slate-400 dark:hover:bg-slate-700"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-
-                        {sociosAbierto && (
-                          <div
-                            id="lista-socios"
-                            className="absolute z-30 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-600 dark:bg-slate-900"
-                          >
-                            {sociosFiltrados.length === 0 ? (
-                              <p className="px-3 py-3 font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                                Ningún socio coincide con «{filtroSocio.trim()}».
-                              </p>
-                            ) : (
-                              <ul className="divide-y divide-slate-200 dark:divide-slate-700/70">
-                                {sociosFiltrados.map((s) => (
-                                  <li key={s.id}>
-                                    <button
-                                      type="button"
-                                      onMouseDown={(e) => e.preventDefault()}
-                                      onClick={() => elegirSocio(String(s.id))}
-                                      className="flex w-full items-baseline justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
-                                    >
-                                      <span className="font-display text-xs font-semibold text-slate-900 dark:text-white">
-                                        {s.nombre}
-                                      </span>
-                                      <span className="truncate font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                                        {s.correo}
-                                        {s.rol ? ` · ${s.rol}` : ''}
-                                      </span>
-                                    </button>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
+                      <div className="space-y-2.5">
+                        {sociosSeleccionados.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {sociosSeleccionados.map((s) => (
+                              <span
+                                key={s.id}
+                                className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 py-1 pl-2.5 pr-1 font-mono text-[10px] text-emerald-700 dark:text-emerald-200"
+                              >
+                                <Check className="h-3 w-3" />
+                                <strong className="max-w-[180px] truncate text-slate-900 dark:text-white">
+                                  {s.nombre}
+                                </strong>
+                                <button
+                                  type="button"
+                                  onClick={() => quitarSocio(s.id)}
+                                  className="rounded-full p-0.5 hover:bg-rose-500/20 hover:text-rose-500"
+                                  aria-label={`Quitar a ${s.nombre}`}
+                                  title="Quitar socio"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </span>
+                            ))}
                           </div>
                         )}
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={seleccionarTodosSocios}
+                            className="rounded-lg border border-amber-400/60 bg-amber-400/10 px-2.5 py-1 font-mono text-[10px] font-bold text-amber-700 transition-colors hover:bg-amber-400/20 dark:text-amber-300"
+                          >
+                            Seleccionar todos ({socios.length})
+                          </button>
+                          {sociosSeleccionados.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={limpiarSocios}
+                              className="rounded-lg border border-slate-300 px-2.5 py-1 font-mono text-[10px] font-bold text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                            >
+                              Limpiar selección
+                            </button>
+                          )}
+                          <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                            {sociosSeleccionados.length} socio{sociosSeleccionados.length === 1 ? '' : 's'} seleccionado{sociosSeleccionados.length === 1 ? '' : 's'}
+                          </span>
+                        </div>
+
+                        <div className="relative">
+                          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <input
+                            id="caja-socio-filtro"
+                            type="text"
+                            value={filtroSocio}
+                            onChange={(e) => {
+                              setFiltroSocio(e.target.value);
+                              setSociosAbierto(true);
+                            }}
+                            onFocus={() => setSociosAbierto(true)}
+                            onBlur={() => window.setTimeout(() => setSociosAbierto(false), 150)}
+                            placeholder="Buscar y añadir socios por nombre o correo…"
+                            autoComplete="off"
+                            aria-expanded={sociosAbierto}
+                            aria-controls="lista-socios"
+                            className="w-full rounded-xl border bg-slate-50 dark:bg-slate-800 px-3 py-2.5 pl-9 pr-9 font-mono text-sm text-slate-900 dark:text-white border-slate-300 dark:border-slate-700 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                          />
+                          {filtroSocio !== '' && (
+                            <button
+                              type="button"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => setFiltroSocio('')}
+                              aria-label="Limpiar búsqueda de socios"
+                              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-500 hover:bg-slate-200 dark:text-slate-400 dark:hover:bg-slate-700"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+
+                          {sociosAbierto && (
+                            <div
+                              id="lista-socios"
+                              className="absolute z-30 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-600 dark:bg-slate-900"
+                            >
+                              {sociosFiltrados.length === 0 ? (
+                                <p className="px-3 py-3 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                                  Ningún socio coincide con «{filtroSocio.trim()}».
+                                </p>
+                              ) : (
+                                <ul className="divide-y divide-slate-200 dark:divide-slate-700/70">
+                                  {sociosFiltrados.map((s) => {
+                                    const marcado = socioIds.includes(String(s.id));
+                                    return (
+                                      <li key={s.id}>
+                                        <button
+                                          type="button"
+                                          onMouseDown={(e) => e.preventDefault()}
+                                          onClick={() => elegirSocio(String(s.id))}
+                                          className={`flex w-full items-baseline justify-between gap-3 px-3 py-2.5 text-left transition-colors ${
+                                            marcado
+                                              ? 'bg-emerald-500/10'
+                                              : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+                                          }`}
+                                        >
+                                          <span className="font-display text-xs font-semibold text-slate-900 dark:text-white">
+                                            {marcado && <Check className="mr-1 inline h-3.5 w-3.5 text-emerald-500" />}
+                                            {s.nombre}
+                                          </span>
+                                          <span className="truncate font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                                            {s.correo}
+                                            {s.rol ? ` · ${s.rol}` : ''}
+                                          </span>
+                                        </button>
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1007,9 +1062,12 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
                             Carrito de Selección ({carrito.length} {carrito.length === 1 ? 'ítem' : 'ítems'})
                           </h3>
                         </div>
-                        {socioElegido && (
+                        {sociosSeleccionados.length > 0 && (
                           <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
-                            Socio: <strong>{socioElegido.nombre}</strong>
+                            {sociosSeleccionados.length === 1 ? 'Socio: ' : `Socios (${sociosSeleccionados.length}): `}
+                            <strong className="text-slate-900 dark:text-white">
+                              {sociosSeleccionados.map((s) => s.nombre).join(', ')}
+                            </strong>
                           </span>
                         )}
                       </div>
@@ -1047,6 +1105,12 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
                         <div className="flex items-center gap-3">
                           <span className="font-display font-bold text-base text-slate-900 dark:text-white">
                             Total: Bs. {formatearMonto(totalMontoCarrito)}
+                            {sociosSeleccionados.length > 1 && (
+                              <span className="ml-1.5 font-mono text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                                × {sociosSeleccionados.length} socios = Bs.{' '}
+                                {formatearMonto(totalMontoCarrito * sociosSeleccionados.length)}
+                              </span>
+                            )}
                           </span>
                           <button
                             type="button"
@@ -1061,7 +1125,8 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
                           onClick={abrirModalCobroLote}
                           className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 font-display text-sm font-bold text-white bg-amber-600 hover:bg-amber-500 shadow-md shadow-amber-600/20 transition-all hover:scale-[1.02]"
                         >
-                          Confirmar y Registrar ({carrito.length} ítems)
+                          Confirmar y Registrar ({carrito.length} ítems
+                          {sociosSeleccionados.length > 1 ? ` × ${sociosSeleccionados.length} socios` : ''})
                         </button>
                       </div>
                     </div>
@@ -1345,6 +1410,7 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
             <ModalCobroMulta
               items={carrito}
               socioElegido={socioElegido}
+              sociosSeleccionados={sociosSeleccionados}
               estadoSeleccion={estadoSeleccion}
               metodoPago={metodoPago}
               comprobante={comprobante}

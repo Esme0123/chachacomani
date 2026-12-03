@@ -81,6 +81,9 @@ const RUTAS_API = [
     'caja_chica'            => ['GET' => 'caja_chica.php', 'POST' => 'caja_chica.php'],
     // Cobro grupal del carrito (multas del Anexo I + aportes del Anexo II).
     'cobros'                => ['POST' => 'cobros.php'],
+    // QR oficial de cobro y datos de la cuenta bancaria (POST sólo Admin).
+    'configuracion-qr'      => ['GET' => 'configuracion_qr.php', 'POST' => 'configuracion_qr.php'],
+    'configuracion_qr'      => ['GET' => 'configuracion_qr.php', 'POST' => 'configuracion_qr.php'],
 
     // Votación de artículos
     'votos'                 => ['GET' => 'mis_votos.php', 'POST' => 'votar.php'],

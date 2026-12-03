@@ -139,6 +139,8 @@ const ALIAS_PHP = {
   'caja-chica': 'caja_chica.php',
   caja_chica: 'caja_chica.php',
   cobros: 'cobros.php',
+  'configuracion-qr': 'configuracion_qr.php',
+  configuracion_qr: 'configuracion_qr.php',
   votos: 'votar.php',
   votar: 'votar.php',
   'mis-votos': 'mis_votos.php',

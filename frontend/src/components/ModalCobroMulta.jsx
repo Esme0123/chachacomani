@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Save, Receipt, AlertTriangle, Upload, Eye, FileText, CheckCircle2 } from 'lucide-react'
 import qrCobro from '../assets/qr-cobro.svg'
+import { useConfiguracionQr } from '../hooks/useConfiguracionQr.js'
 
 function formatearMonto(monto) {
   const numero = Number(monto)
@@ -17,6 +18,7 @@ export default function ModalCobroMulta({
   seleccion = null,
   items = [],
   socioElegido = null,
+  sociosSeleccionados = [],
   estadoSeleccion = 'pendiente',
   metodoPago = 'efectivo',
   comprobante = '',
@@ -40,7 +42,17 @@ export default function ModalCobroMulta({
   if (listaItems.length === 0 && !seleccion) return null
 
   const montoTotal = listaItems.reduce((sum, it) => sum + Number(it.monto || 0), 0)
+  const socios = sociosSeleccionados.length
+    ? sociosSeleccionados
+    : socioElegido
+    ? [socioElegido]
+    : []
+  const cantidadSocios = Math.max(socios.length, 1)
+  const totalGlobal = montoTotal * cantidadSocios
   const [vistaPreviaUrl, setVistaPreviaUrl] = useState(null)
+  const { configuracion } = useConfiguracionQr()
+  const qrImagen = configuracion.qrCobroUrl || qrCobro
+  const datosCuenta = configuracion.datosCuenta || {}
 
   const manejarArchivo = (e) => {
     const file = e.target.files?.[0]
@@ -90,8 +102,13 @@ export default function ModalCobroMulta({
                 : `Confirmación de Carrito (${listaItems.length} ítems)`}
             </h3>
             <p className="mt-2 font-display text-2xl font-bold text-amber-700 dark:text-amber-300">
-              Total: Bs. {formatearMonto(montoTotal)}
+              Total: Bs. {formatearMonto(totalGlobal)}
             </p>
+            {cantidadSocios > 1 && (
+              <p className="mt-1 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                Bs. {formatearMonto(montoTotal)} × {cantidadSocios} socios
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -107,14 +124,27 @@ export default function ModalCobroMulta({
         {/* Tarjeta Informativa del Socio */}
         <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-800/60">
           <p className="font-mono text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Socio asignado
+            {cantidadSocios > 1 ? `Socios asignados (${cantidadSocios})` : 'Socio asignado'}
           </p>
-          <p className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-            {socioElegido?.nombre || 'Sin socio seleccionado'}
-          </p>
-          {socioElegido?.correo && (
-            <p className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-              {socioElegido.correo}
+          {socios.length > 0 ? (
+            <ul className="mt-1 space-y-0.5">
+              {socios.map((socio) => (
+                <li
+                  key={socio.id}
+                  className="font-display text-sm font-semibold text-slate-900 dark:text-white"
+                >
+                  {socio.nombre}
+                  {socio.correo && (
+                    <span className="ml-1.5 font-mono text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                      {socio.correo}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="font-display text-sm font-semibold text-slate-900 dark:text-white">
+              Sin socio seleccionado
             </p>
           )}
         </div>
@@ -140,9 +170,24 @@ export default function ModalCobroMulta({
                 </div>
                 <span className="font-mono font-semibold text-slate-900 dark:text-white shrink-0">
                   Bs. {formatearMonto(item.monto)}
+                  {cantidadSocios > 1 && (
+                    <span className="ml-1 text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                      × {cantidadSocios}
+                    </span>
+                  )}
                 </span>
               </div>
             ))}
+            {cantidadSocios > 1 && (
+              <div className="flex items-center justify-between border-t border-slate-300/60 pt-1.5 text-xs dark:border-slate-700">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Total global
+                </span>
+                <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                  Bs. {formatearMonto(totalGlobal)}
+                </span>
+              </div>
+            )}
           </div>
         )}
 
@@ -220,14 +265,42 @@ export default function ModalCobroMulta({
               <div className="flex flex-col items-center gap-3 rounded-2xl border border-amber-400/40 bg-white p-4 dark:border-slate-700 dark:bg-slate-800/80">
                 <div className="w-full flex justify-center py-1">
                   <img
-                    src={qrCobro}
-                    alt="Código QR estático para cobro de la Cooperativa Minera Aurífera Nevado Chachacomani R.L."
+                    src={qrImagen}
+                    alt="Código QR para cobro de la Cooperativa Minera Aurífera Nevado Chachacomani R.L."
                     className="bg-white p-3 rounded-2xl shadow-md border border-slate-200 w-56 h-56 mx-auto object-contain"
                   />
                 </div>
                 <p className="text-center font-mono text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
                   Escanee el código QR para realizar la transferencia bancaria y adjunte el comprobante o referencia.
                 </p>
+                {(datosCuenta.banco || datosCuenta.numeroCuenta || datosCuenta.titular) && (
+                  <div className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left dark:border-slate-700 dark:bg-slate-900/60">
+                    {datosCuenta.banco && (
+                      <p className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
+                        <span className="text-slate-500 dark:text-slate-400">Banco: </span>
+                        {datosCuenta.banco}
+                      </p>
+                    )}
+                    {datosCuenta.numeroCuenta && (
+                      <p className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
+                        <span className="text-slate-500 dark:text-slate-400">Cuenta: </span>
+                        {datosCuenta.numeroCuenta}
+                      </p>
+                    )}
+                    {datosCuenta.titular && (
+                      <p className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
+                        <span className="text-slate-500 dark:text-slate-400">Titular: </span>
+                        {datosCuenta.titular}
+                      </p>
+                    )}
+                    {datosCuenta.telefono && (
+                      <p className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
+                        <span className="text-slate-500 dark:text-slate-400">Teléfono: </span>
+                        {datosCuenta.telefono}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -353,8 +426,8 @@ export default function ModalCobroMulta({
             {guardando
               ? 'Procesando…'
               : estadoSeleccion === 'inmediato'
-              ? (listaItems.length > 1 ? `Confirmar cobro (${listaItems.length})` : 'Confirmar cobro')
-              : (listaItems.length > 1 ? `Emitir deudas (${listaItems.length})` : 'Emitir deuda pendiente')}
+              ? `Confirmar cobro${cantidadSocios > 1 ? ` (${cantidadSocios} socios)` : ''}`
+              : `Emitir deuda${cantidadSocios > 1 ? `s (${cantidadSocios} socios)` : ' pendiente'}`}
           </button>
         </div>
       </motion.div>

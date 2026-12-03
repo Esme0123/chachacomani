@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import * as deudasService from '../services/deudasService.js'
 import { useRefrescoEstadisticas } from '../hooks/useRefrescoEstadisticas.js'
 import qrCobro from '../assets/qr-cobro.svg'
+import { useConfiguracionQr } from '../hooks/useConfiguracionQr.js'
 
 const ESTADO_DEUDA = {
   pendiente: {
@@ -500,6 +501,9 @@ function ModalReporte({ deuda, onCerrar, onEnviar }) {
   const [vistaPrevia, setVistaPrevia] = useState(null)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState(null)
+  const { configuracion } = useConfiguracionQr()
+  const qrImagen = configuracion.qrCobroUrl || qrCobro
+  const datosCuenta = configuracion.datosCuenta || {}
 
   const manejarArchivo = (e) => {
     const file = e.target.files?.[0]
@@ -637,7 +641,7 @@ function ModalReporte({ deuda, onCerrar, onEnviar }) {
             <div className="rounded-2xl border border-amber-400/40 bg-white dark:bg-slate-800/80 p-3.5 flex flex-col items-center gap-2">
               <div className="w-full flex justify-center py-1">
                 <img
-                  src={qrCobro}
+                  src={qrImagen}
                   alt="QR para el pago"
                   className="bg-white p-2.5 rounded-2xl shadow-md border border-slate-200 w-48 h-48 mx-auto object-contain"
                 />
@@ -645,6 +649,34 @@ function ModalReporte({ deuda, onCerrar, onEnviar }) {
               <p className="font-mono text-[10px] text-center text-slate-600 dark:text-slate-300">
                 Escanee el QR o realice la transferencia bancaria y adjunte la foto de su comprobante a continuación.
               </p>
+              {(datosCuenta.banco || datosCuenta.numeroCuenta || datosCuenta.titular) && (
+                <div className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left dark:border-slate-700 dark:bg-slate-900/60">
+                  {datosCuenta.banco && (
+                    <p className="font-mono text-[10px] text-slate-700 dark:text-slate-200">
+                      <span className="text-slate-500 dark:text-slate-400">Banco: </span>
+                      {datosCuenta.banco}
+                    </p>
+                  )}
+                  {datosCuenta.numeroCuenta && (
+                    <p className="font-mono text-[10px] text-slate-700 dark:text-slate-200">
+                      <span className="text-slate-500 dark:text-slate-400">Cuenta: </span>
+                      {datosCuenta.numeroCuenta}
+                    </p>
+                  )}
+                  {datosCuenta.titular && (
+                    <p className="font-mono text-[10px] text-slate-700 dark:text-slate-200">
+                      <span className="text-slate-500 dark:text-slate-400">Titular: </span>
+                      {datosCuenta.titular}
+                    </p>
+                  )}
+                  {datosCuenta.telefono && (
+                    <p className="font-mono text-[10px] text-slate-700 dark:text-slate-200">
+                      <span className="text-slate-500 dark:text-slate-400">Teléfono: </span>
+                      {datosCuenta.telefono}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

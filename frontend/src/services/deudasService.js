@@ -92,13 +92,21 @@ export async function emitirDeuda(datos) {
 
 /**
  * Emite un lote de deudas pendientes desde el carrito acumulable.
- * @param {{socioId:number, items:Array<object>}} datos
+ * Acepta uno o varios socios: el backend replica cada ítem por socio.
+ * @param {{socioId?:number, socioIds?:number[], items:Array<object>}} datos
  */
 export async function emitirLoteDeudas(datos) {
+  const socioIds = datos.socioIds?.length
+    ? datos.socioIds.map(Number)
+    : datos.socioId
+    ? [Number(datos.socioId)]
+    : [];
+
   return peticion('deudas', {
     metodo: 'POST',
     cuerpo: {
-      socio_id: datos.socioId,
+      socio_ids: socioIds,
+      socio_id: socioIds[0],
       items: datos.items,
     },
   });

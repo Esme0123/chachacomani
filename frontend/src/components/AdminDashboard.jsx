@@ -1,8 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, BarChart3, ThumbsUp, ThumbsDown, Users, CheckCircle2, ShieldCheck, ShieldOff } from 'lucide-react';
+import {
+  X, BarChart3, ThumbsUp, ThumbsDown, Users, CheckCircle2, ShieldCheck, ShieldOff,
+  QrCode, Upload, Save, Loader2,
+} from 'lucide-react';
 import { temaReglamento } from '../theme/lecturaTemas';
 import { useRefrescoEstadisticas } from '../hooks/useRefrescoEstadisticas';
+import { useConfiguracionQr } from '../hooks/useConfiguracionQr.js';
+import { actualizarConfiguracionQr } from '../services/configuracionQrService.js';
 
 export default function AdminDashboard({
   isOpen,
@@ -21,6 +26,67 @@ export default function AdminDashboard({
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState(null);
   const [capituloId, setCapituloId] = useState(capitulos[0]?.id || null);
+
+  // Configuración del QR de cobro (sólo Administrador)
+  const { configuracion: configuracionQr, recargar: recargarQr } = useConfiguracionQr();
+  const [qrForm, setQrForm] = useState({
+    banco: '',
+    numeroCuenta: '',
+    titular: '',
+    telefono: '',
+  });
+  const [qrArchivo, setQrArchivo] = useState(null);
+  const [qrVistaPrevia, setQrVistaPrevia] = useState(null);
+  const [qrGuardando, setQrGuardando] = useState(false);
+  const [qrError, setQrError] = useState(null);
+  const [qrExito, setQrExito] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setQrForm({
+      banco: configuracionQr?.datosCuenta?.banco || '',
+      numeroCuenta: configuracionQr?.datosCuenta?.numeroCuenta || '',
+      titular: configuracionQr?.datosCuenta?.titular || '',
+      telefono: configuracionQr?.datosCuenta?.telefono || '',
+    });
+  }, [isOpen, configuracionQr]);
+
+  const manejarArchivoQr = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setQrError('Formato no admitido. Suba una imagen JPG, PNG o WEBP.');
+      return;
+    }
+    if (qrVistaPrevia) URL.revokeObjectURL(qrVistaPrevia);
+    setQrArchivo(file);
+    setQrVistaPrevia(URL.createObjectURL(file));
+    setQrError(null);
+    setQrExito(null);
+  };
+
+  const guardarConfiguracionQr = async (e) => {
+    e.preventDefault();
+    if (!puedeGestionarDrm || qrGuardando) return;
+    setQrGuardando(true);
+    setQrError(null);
+    setQrExito(null);
+    try {
+      const json = await actualizarConfiguracionQr({
+        ...qrForm,
+        archivo: qrArchivo,
+      });
+      await recargarQr();
+      setQrArchivo(null);
+      if (qrVistaPrevia) URL.revokeObjectURL(qrVistaPrevia);
+      setQrVistaPrevia(null);
+      setQrExito(json?.mensaje || 'Configuración del QR actualizada.');
+    } catch (err) {
+      setQrError(err?.message || 'No se pudo guardar la configuración del QR.');
+    } finally {
+      setQrGuardando(false);
+    }
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -197,6 +263,122 @@ export default function AdminDashboard({
 
             {/* Cuerpo */}
             <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-6">
+              {/* Configuración del QR de cobro (sólo Administrador) */}
+              {puedeGestionarDrm && (
+                <form
+                  onSubmit={guardarConfiguracionQr}
+                  className={`rounded-2xl border p-4 space-y-3 ${
+                    isDark ? 'bg-navy-800 border-slate-700' : 'bg-cream-100 border-sand-300'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <div className={`p-2 rounded-xl ${tema.adminIcono}`}>
+                      <QrCode className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wide text-ink dark:text-white">
+                        QR de cobro y datos de la cuenta
+                      </p>
+                      <p className="text-[11px] text-ink-muted dark:text-slate-400">
+                        La imagen se mostrará en los modales de pago de Tesorería, Caja Chica y Mis Deudas.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-[170px_1fr] gap-4">
+                    <div className="flex flex-col items-center gap-2">
+                      <div className="flex h-40 w-40 items-center justify-center rounded-xl border border-sand-300 bg-white p-2 dark:border-slate-700">
+                        {qrVistaPrevia || configuracionQr?.qrCobroUrl ? (
+                          <img
+                            src={qrVistaPrevia || configuracionQr.qrCobroUrl}
+                            alt="Vista previa del QR de cobro"
+                            className="h-full w-full object-contain"
+                          />
+                        ) : (
+                          <span className="px-2 text-center font-mono text-[10px] text-slate-500">
+                            Sin imagen configurada
+                          </span>
+                        )}
+                      </div>
+                      <label
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 font-mono text-[10px] font-bold transition-colors ${
+                          isDark
+                            ? 'border-slate-600 text-slate-200 hover:bg-navy-700'
+                            : 'border-sand-300 text-ink hover:bg-cream-200'
+                        }`}
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        {qrArchivo ? 'Cambiar imagen' : 'Subir imagen'}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={manejarArchivoQr}
+                          onClick={(e) => { e.target.value = ''; }}
+                          className="sr-only"
+                        />
+                      </label>
+                      <span className="font-mono text-[9px] text-ink-muted dark:text-slate-500">
+                        JPG, PNG o WEBP · máx. 4 MB
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {[
+                        { campo: 'banco', etiqueta: 'Banco', placeholder: 'Ej. Banco Unión' },
+                        { campo: 'numeroCuenta', etiqueta: 'N° de cuenta', placeholder: 'Ej. 100000123456' },
+                        { campo: 'titular', etiqueta: 'Titular', placeholder: 'Cooperativa Minera…' },
+                        { campo: 'telefono', etiqueta: 'Teléfono de Tesorería', placeholder: 'Ej. 70000000' },
+                      ].map(({ campo, etiqueta, placeholder }) => (
+                        <div key={campo}>
+                          <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">
+                            {etiqueta}
+                          </label>
+                          <input
+                            type="text"
+                            value={qrForm[campo]}
+                            onChange={(e) => setQrForm((f) => ({ ...f, [campo]: e.target.value }))}
+                            placeholder={placeholder}
+                            className={`w-full rounded-xl border px-3 py-2 font-mono text-xs text-ink dark:text-white focus:outline-none focus:ring-2 transition-all ${
+                              isDark
+                                ? 'bg-navy-900 border-slate-700'
+                                : 'bg-white border-sand-300'
+                            } ${tema.adminFocus}`}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {qrError && (
+                    <p className="rounded-xl border border-rose-400/50 bg-rose-500/10 px-3 py-2 font-mono text-[11px] text-rose-700 dark:text-rose-300">
+                      {qrError}
+                    </p>
+                  )}
+                  {qrExito && (
+                    <p className="rounded-xl border border-emerald-400/50 bg-emerald-500/10 px-3 py-2 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+                      {qrExito}
+                    </p>
+                  )}
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={qrGuardando}
+                      className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 font-display text-xs font-bold text-white transition-colors disabled:opacity-50 ${
+                        isDark ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-emerald-700 hover:bg-emerald-600'
+                      }`}
+                    >
+                      {qrGuardando ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Save className="w-4 h-4" />
+                      )}
+                      {qrGuardando ? 'Guardando…' : 'Guardar configuración'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
               {cargando && !stats ? (
                 <div className="flex flex-col items-center justify-center py-14 gap-3 text-ink-muted dark:text-slate-400">
                   <div className={`w-8 h-8 rounded-full border-2 animate-spin ${tema.adminSpinner}`} />

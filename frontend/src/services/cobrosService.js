@@ -92,12 +92,19 @@ export function totalCarrito(items) {
 
 /**
  * Envía el carrito al backend.
- * @param {{socioId:number, items:object[], fechaCobro?:string,
+ * @param {{socioId?:number, socioIds?:number[], items:object[], fechaCobro?:string,
  *          observaciones?:string, conceptoCobro?:string, metodoPago?:string,
  *          nroComprobante?:string}} datos
- * @returns {Promise<{cobro: object, mensaje: string}>}
+ * @returns {Promise<{cobro?: object, cobros: object[], resumen: object,
+ *                    mensaje: string}>}
  */
 export async function registrarCobroGrupal(datos) {
+  const socioIds = datos.socioIds?.length
+    ? datos.socioIds.map(Number)
+    : datos.socioId
+    ? [Number(datos.socioId)]
+    : [];
+
   const items = (datos.items || []).map((item) =>
     esAporte(item)
       ? { tipo: 'aporte', concepto: item.concepto, monto: item.monto }
@@ -115,7 +122,8 @@ export async function registrarCobroGrupal(datos) {
 
   if (datos.archivo) {
     const formData = new FormData();
-    formData.append('socio_id', String(datos.socioId));
+    formData.append('socio_ids', JSON.stringify(socioIds));
+    if (socioIds[0]) formData.append('socio_id', String(socioIds[0]));
     if (datos.fechaCobro) formData.append('fecha_cobro', datos.fechaCobro);
     if (datos.observaciones) formData.append('observaciones', datos.observaciones);
     if (datos.conceptoCobro) formData.append('concepto_cobro', datos.conceptoCobro);
@@ -130,7 +138,8 @@ export async function registrarCobroGrupal(datos) {
   return peticion('cobros', {
     metodo: 'POST',
     cuerpo: {
-      socio_id: datos.socioId,
+      socio_ids: socioIds,
+      socio_id: socioIds[0],
       fecha_cobro: datos.fechaCobro || undefined,
       observaciones: datos.observaciones || undefined,
       concepto_cobro: datos.conceptoCobro || undefined,

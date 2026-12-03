@@ -151,7 +151,7 @@ if (stripos($_SERVER['CONTENT_TYPE'] ?? '', 'multipart/form-data') !== false || 
     $body = leerBodyJson();
 }
 
-$socioId      = (int) ($body['socio_id'] ?? 0);
+$sociosSolicitados = sociosSolicitadosDesdeBody($body);
 $fechaCobro   = trim((string) ($body['fecha_cobro'] ?? ''));
 $observaciones = textoLimpio($body['observaciones'] ?? '', 2000);
 $conceptoCliente = textoLimpio($body['concepto_cobro'] ?? '', 255);
@@ -161,14 +161,15 @@ $nroComprobante = textoLimpio($body['nro_comprobante'] ?? '', 100);
 
 // Subida de imagen/PDF de comprobante
 $comprobanteUrl = null;
+$prefijoArchivo = count($sociosSolicitados) === 1 ? 'cobro_' . $sociosSolicitados[0] : 'cobro_lote';
 if (isset($_FILES['comprobante']) && is_array($_FILES['comprobante'])) {
-    $comprobanteUrl = guardarArchivoComprobante($_FILES['comprobante'], 'cobro_' . $socioId);
+    $comprobanteUrl = guardarArchivoComprobante($_FILES['comprobante'], $prefijoArchivo);
 } elseif (!empty($body['comprobante_url'])) {
     $comprobanteUrl = textoLimpio($body['comprobante_url'], 255);
 }
 
-if ($socioId <= 0) {
-    jsonError('Debe seleccionar el socio al que se imputa el cobro.', 400);
+if ($sociosSolicitados === []) {
+    jsonError('Debe seleccionar al menos un socio al que se imputa el cobro.', 400);
 }
 if (!is_array($itemsCrudos) || $itemsCrudos === []) {
     jsonError('El carrito está vacío: agregue al menos una multa o un aporte.', 400);
@@ -289,16 +290,12 @@ if (!tablaTieneColumna('multas', 'caja_chica_movimiento_id')
     );
 }
 
-// El socio debe existir (FK) — mensaje claro en vez de un error 500.
-$stmt = db()->prepare('SELECT `id`, `nombre` FROM `usuarios` WHERE `id` = :id');
-$stmt->execute([':id' => $socioId]);
-$socio = $stmt->fetch();
-if (!$socio) {
-    jsonError('El socio seleccionado no existe.', 404);
+// Los socios deben existir (FK) — mensaje claro en vez de un error 500.
+$socios = cargarSociosPorIds($sociosSolicitados);
+if (count($socios) !== count($sociosSolicitados)) {
+    $faltantes = array_diff($sociosSolicitados, array_keys($socios));
+    jsonError('Uno o más socios seleccionados no existen: ' . implode(', ', $faltantes) . '.', 404);
 }
-
-$nombreSocio = (string) $socio['nombre'];
-$concepto = $conceptoCliente !== '' ? $conceptoCliente : componerConceptoCobro($items, $nombreSocio);
 
 if ($hayMultas && $hayAportes) {
     $categoriaCaja = CATEGORIA_CAJA_MIXTO;
@@ -308,54 +305,30 @@ if ($hayMultas && $hayAportes) {
     $categoriaCaja = CATEGORIA_CAJA_MULTA;
 }
 
-$movimientoId = 0;
-$deudaId = 0;
-$multasCreadas = [];
-$detalle = [
-    'version' => 1,
-    'socio' => ['id' => $socioId, 'nombre' => $nombreSocio],
-    'items' => [],
-    'total' => $total,
-];
+$fechaMovimiento = $fechaCobro !== '' ? $fechaCobro : date('Y-m-d');
+$fechaPago = $fechaCobro !== '' ? $fechaCobro . ' 00:00:00' : date('Y-m-d H:i:s');
+$tieneSaldos = tablaTieneColumna('deudas_multas', 'monto_pagado');
+$sqlInsertDeuda = $tieneSaldos
+    ? 'INSERT INTO `deudas_multas`
+        (`socio_id`, `concepto`, `monto`, `monto_pagado`, `saldo_pendiente`, `tipo`, `estado`, `metodo_pago`,
+         `nro_comprobante`, `comprobante_url`, `registrado_por`, `fecha_emision`, `fecha_pago`)
+      VALUES
+        (:socio_id, :concepto, :monto, :monto, 0.00, :tipo, \'cancelado\', :metodo,
+         :nro, :comprobante_url, :registrado_por, :fecha_emision, :fecha_pago)'
+    : 'INSERT INTO `deudas_multas`
+        (`socio_id`, `concepto`, `monto`, `tipo`, `estado`, `metodo_pago`,
+         `nro_comprobante`, `comprobante_url`, `registrado_por`, `fecha_emision`, `fecha_pago`)
+      VALUES
+        (:socio_id, :concepto, :monto, :tipo, \'cancelado\', :metodo,
+         :nro, :comprobante_url, :registrado_por, :fecha_emision, :fecha_pago)';
 
 $pdo = db();
+$cobros = [];
+$totalGlobal = 0.0;
 try {
     $pdo->beginTransaction();
 
-    // 1. Deuda cancelada que respalda el cobro inmediato. Así el movimiento
-    //    aparece también en «Todas las deudas» y permite editar el comprobante.
-    $fechaPago = $fechaCobro !== '' ? $fechaCobro . ' 00:00:00' : date('Y-m-d H:i:s');
-    $tieneSaldos = tablaTieneColumna('deudas_multas', 'monto_pagado');
-    $sqlInsertDeuda = $tieneSaldos
-        ? 'INSERT INTO `deudas_multas`
-            (`socio_id`, `concepto`, `monto`, `monto_pagado`, `saldo_pendiente`, `tipo`, `estado`, `metodo_pago`,
-             `nro_comprobante`, `comprobante_url`, `registrado_por`, `fecha_emision`, `fecha_pago`)
-          VALUES
-            (:socio_id, :concepto, :monto, :monto, 0.00, :tipo, \'cancelado\', :metodo,
-             :nro, :comprobante_url, :registrado_por, :fecha_emision, :fecha_pago)'
-        : 'INSERT INTO `deudas_multas`
-            (`socio_id`, `concepto`, `monto`, `tipo`, `estado`, `metodo_pago`,
-             `nro_comprobante`, `comprobante_url`, `registrado_por`, `fecha_emision`, `fecha_pago`)
-          VALUES
-            (:socio_id, :concepto, :monto, :tipo, \'cancelado\', :metodo,
-             :nro, :comprobante_url, :registrado_por, :fecha_emision, :fecha_pago)';
-
-    $pdo->prepare($sqlInsertDeuda)->execute([
-        ':socio_id' => $socioId,
-        ':concepto' => $concepto,
-        ':monto' => $total,
-        ':tipo' => $hayMultas ? 'multa_anexo_1' : 'aporte_anexo_2',
-        ':metodo' => $metodoPago !== '' ? $metodoPago : null,
-        ':nro' => $nroComprobante !== '' ? $nroComprobante : null,
-        ':comprobante_url' => $comprobanteUrl,
-        ':registrado_por' => (int) $usuario['id'],
-        ':fecha_emision' => $fechaPago,
-        ':fecha_pago' => $fechaPago,
-    ]);
-    $deudaId = (int) $pdo->lastInsertId();
-    $detalle['deudaId'] = $deudaId;
-
-    // 2. Multas: nacen YA PAGADAS (el carrito es un cobro, no una imputación).
+    $insertarDeuda = $pdo->prepare($sqlInsertDeuda);
     $insertarMulta = $pdo->prepare(
         'INSERT INTO `multas`
             (`socio_id`, `infraccion`, `articulo_referencia`, `categoria`, `monto`,
@@ -364,77 +337,133 @@ try {
             (:socio_id, :infraccion, :articulo, :categoria, :monto,
              :fecha, \'pagada\', :medida, :observaciones, :registrado_por)'
     );
-
-    foreach ($items as $item) {
-        if ($item['tipo'] !== 'multa') {
-            continue;
-        }
-        $insertarMulta->execute([
-            ':socio_id' => $socioId,
-            ':infraccion' => $item['infraccion'],
-            ':articulo' => $item['articulo'],
-            ':categoria' => $item['categoria'],
-            ':monto' => $item['monto'],
-            ':fecha' => $item['fecha_infraccion'],
-            ':medida' => $item['medida'] !== '' ? $item['medida'] : null,
-            ':observaciones' => $item['observaciones'] !== '' ? $item['observaciones'] : null,
-            ':registrado_por' => (int) $usuario['id'],
-        ]);
-
-        $multaId = (int) $pdo->lastInsertId();
-        $multasCreadas[] = $multaId;
-        $detalle['items'][] = [
-            'tipo' => 'multa',
-            'multaId' => $multaId,
-            'articulo' => $item['articulo'],
-            'descripcion' => $item['infraccion'],
-            'categoria' => $item['categoria'],
-            'monto' => $item['monto'],
-        ];
-    }
-
-    // 3. Aportes: no tienen tabla propia; viven en el desglose del movimiento.
-    foreach ($items as $item) {
-        if ($item['tipo'] !== 'aporte') {
-            continue;
-        }
-        $detalle['items'][] = [
-            'tipo' => 'aporte',
-            'concepto' => $item['concepto'],
-            'monto' => $item['monto'],
-        ];
-    }
-
-    // 4. Un solo movimiento de ingreso por el importe total del carrito.
-    $pdo->prepare(
+    $insertarMovimiento = $pdo->prepare(
         'INSERT INTO `caja_chica_movimientos`
             (`tipo`, `concepto`, `categoria`, `monto`, `fecha`, `observaciones`,
              `registrado_por`, `detalle`, `deuda_id`)
          VALUES
             (\'ingreso\', :concepto, :categoria, :monto, :fecha, :observaciones,
              :registrado_por, :detalle, :deuda_id)'
-    )->execute([
-        ':concepto' => $concepto,
-        ':categoria' => $categoriaCaja,
-        ':monto' => $total,
-        ':fecha' => $fechaCobro !== '' ? $fechaCobro : date('Y-m-d'),
-        ':observaciones' => $observaciones !== ''
-            ? $observaciones
-            : 'Cobro grupal desde el panel de Caja Chica (Anexo I/II).',
-        ':registrado_por' => (int) $usuario['id'],
-        ':detalle' => json_encode($detalle, JSON_UNESCAPED_UNICODE),
-        ':deuda_id' => $deudaId,
-    ]);
-    $movimientoId = (int) $pdo->lastInsertId();
+    );
+    $enlazarMulta = $pdo->prepare(
+        'UPDATE `multas` SET `caja_chica_movimiento_id` = :movimiento WHERE `id` = :id'
+    );
 
-    // 5. Enlazar cada multa con el movimiento que la saldó.
-    if ($multasCreadas !== []) {
-        $enlazar = $pdo->prepare(
-            'UPDATE `multas` SET `caja_chica_movimiento_id` = :movimiento WHERE `id` = :id'
-        );
-        foreach ($multasCreadas as $multaId) {
-            $enlazar->execute([':movimiento' => $movimientoId, ':id' => $multaId]);
+    foreach ($sociosSolicitados as $socioId) {
+        $nombreSocio = $socios[$socioId];
+        // El concepto personalizado del cliente sólo aplica al cobro de un socio.
+        $concepto = (count($sociosSolicitados) === 1 && $conceptoCliente !== '')
+            ? $conceptoCliente
+            : componerConceptoCobro($items, $nombreSocio);
+
+        // 1. Deuda cancelada que respalda el cobro inmediato. Así el movimiento
+        //    aparece también en «Todas las deudas» y permite editar el comprobante.
+        $insertarDeuda->execute([
+            ':socio_id' => $socioId,
+            ':concepto' => $concepto,
+            ':monto' => $total,
+            ':tipo' => $hayMultas ? 'multa_anexo_1' : 'aporte_anexo_2',
+            ':metodo' => $metodoPago !== '' ? $metodoPago : null,
+            ':nro' => $nroComprobante !== '' ? $nroComprobante : null,
+            ':comprobante_url' => $comprobanteUrl,
+            ':registrado_por' => (int) $usuario['id'],
+            ':fecha_emision' => $fechaPago,
+            ':fecha_pago' => $fechaPago,
+        ]);
+        $deudaId = (int) $pdo->lastInsertId();
+
+        $detalle = [
+            'version' => 1,
+            'socio' => ['id' => $socioId, 'nombre' => $nombreSocio],
+            'items' => [],
+            'total' => $total,
+            'deudaId' => $deudaId,
+        ];
+
+        // 2. Multas: nacen YA PAGADAS (el carrito es un cobro, no una imputación).
+        $multasCreadas = [];
+        foreach ($items as $item) {
+            if ($item['tipo'] !== 'multa') {
+                continue;
+            }
+            $insertarMulta->execute([
+                ':socio_id' => $socioId,
+                ':infraccion' => $item['infraccion'],
+                ':articulo' => $item['articulo'],
+                ':categoria' => $item['categoria'],
+                ':monto' => $item['monto'],
+                ':fecha' => $item['fecha_infraccion'],
+                ':medida' => $item['medida'] !== '' ? $item['medida'] : null,
+                ':observaciones' => $item['observaciones'] !== '' ? $item['observaciones'] : null,
+                ':registrado_por' => (int) $usuario['id'],
+            ]);
+
+            $multaId = (int) $pdo->lastInsertId();
+            $multasCreadas[] = $multaId;
+            $detalle['items'][] = [
+                'tipo' => 'multa',
+                'multaId' => $multaId,
+                'articulo' => $item['articulo'],
+                'descripcion' => $item['infraccion'],
+                'categoria' => $item['categoria'],
+                'monto' => $item['monto'],
+            ];
         }
+
+        // 3. Aportes: no tienen tabla propia; viven en el desglose del movimiento.
+        foreach ($items as $item) {
+            if ($item['tipo'] !== 'aporte') {
+                continue;
+            }
+            $detalle['items'][] = [
+                'tipo' => 'aporte',
+                'concepto' => $item['concepto'],
+                'monto' => $item['monto'],
+            ];
+        }
+
+        // 4. Un movimiento de ingreso por cada socio, por el importe del carrito.
+        $insertarMovimiento->execute([
+            ':concepto' => $concepto,
+            ':categoria' => $categoriaCaja,
+            ':monto' => $total,
+            ':fecha' => $fechaMovimiento,
+            ':observaciones' => $observaciones !== ''
+                ? $observaciones
+                : 'Cobro grupal desde el panel de Caja Chica (Anexo I/II).',
+            ':registrado_por' => (int) $usuario['id'],
+            ':detalle' => json_encode($detalle, JSON_UNESCAPED_UNICODE),
+            ':deuda_id' => $deudaId,
+        ]);
+        $movimientoId = (int) $pdo->lastInsertId();
+
+        // 5. Enlazar cada multa con el movimiento que la saldó.
+        foreach ($multasCreadas as $multaId) {
+            $enlazarMulta->execute([':movimiento' => $movimientoId, ':id' => $multaId]);
+        }
+
+        // 6. Aviso individual dentro de la misma transacción.
+        notificarUsuario(
+            $pdo,
+            $socioId,
+            'Cobro registrado en Caja Chica',
+            'Se registró un cobro de Bs. ' . numeroBs($total) . ' por: ' . $concepto
+            . '. Consulte el detalle en «Mis Deudas y Aportes».'
+        );
+
+        $totalGlobal += $total;
+        $cobros[] = [
+            'socioId' => $socioId,
+            'socioNombre' => $nombreSocio,
+            'movimientoId' => $movimientoId,
+            'deudaId' => $deudaId,
+            'categoria' => $categoriaCaja,
+            'concepto' => $concepto,
+            'monto' => $total,
+            'fecha' => $fechaMovimiento,
+            'multas' => $multasCreadas,
+            'detalle' => $detalle,
+        ];
     }
 
     $pdo->commit();
@@ -446,17 +475,27 @@ try {
     jsonError('No se pudo registrar el cobro en Caja Chica.', 500);
 }
 
-jsonResponse([
+$cantidadSocios = count($sociosSolicitados);
+$totalGlobal = round($totalGlobal, 2);
+
+$respuesta = [
     'ok' => true,
-    'cobro' => [
-        'movimientoId' => $movimientoId,
-        'deudaId' => $deudaId,
-        'categoria' => $categoriaCaja,
-        'concepto' => $concepto,
-        'monto' => $total,
-        'fecha' => $fechaCobro !== '' ? $fechaCobro : date('Y-m-d'),
-        'multas' => $multasCreadas,
-        'detalle' => $detalle,
+    'cobros' => $cobros,
+    'resumen' => [
+        'cantidadSocios' => $cantidadSocios,
+        'montoPorSocio' => $total,
+        'totalGlobal' => $totalGlobal,
+        'fecha' => $fechaMovimiento,
     ],
-    'mensaje' => 'Cobro registrado en Caja Chica por Bs. ' . numeroBs($total) . '.',
-], 201);
+    'mensaje' => $cantidadSocios === 1
+        ? 'Cobro registrado en Caja Chica por Bs. ' . numeroBs($total) . '.'
+        : 'Se registraron ' . $cantidadSocios . ' cobros por Bs. ' . numeroBs($totalGlobal)
+            . ' (' . numeroBs($total) . ' × ' . $cantidadSocios . ' socios).',
+];
+
+// Compatibilidad con la respuesta anterior de un único socio.
+if (count($cobros) === 1) {
+    $respuesta['cobro'] = $cobros[0];
+}
+
+jsonResponse($respuesta, 201);

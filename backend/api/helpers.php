@@ -343,6 +343,80 @@ function notificarRoles(PDO $pdo, array $roles, string $titulo, string $mensaje)
     }
 }
 
+/* -------------------------------------------------------------------------- */
+/* Selección múltiple de socios                                                */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Resuelve la lista de socios solicitados en el cuerpo de una petición.
+ *
+ * Acepta la forma nueva `socio_ids` (array o JSON serializado) y, en su
+ * defecto, el `socio_id` individual de las versiones anteriores. Así los
+ * clientes antiguos siguen funcionando sin cambios.
+ *
+ * @param array $body Cuerpo decodificado de la petición.
+ * @return int[] Identificadores únicos y mayores que cero.
+ */
+function sociosSolicitadosDesdeBody(array $body): array
+{
+    $ids = [];
+    $crudo = $body['socio_ids'] ?? null;
+
+    if (is_string($crudo)) {
+        $decodificado = json_decode($crudo, true);
+        if (is_array($decodificado)) {
+            $crudo = $decodificado;
+        } elseif (strpos($crudo, ',') !== false) {
+            $crudo = explode(',', $crudo);
+        } else {
+            $crudo = [$crudo];
+        }
+    }
+
+    if (is_array($crudo)) {
+        foreach ($crudo as $valor) {
+            $id = (int) $valor;
+            if ($id > 0) {
+                $ids[$id] = $id;
+            }
+        }
+    }
+
+    if ($ids === []) {
+        $id = (int) ($body['socio_id'] ?? 0);
+        if ($id > 0) {
+            $ids[$id] = $id;
+        }
+    }
+
+    return array_values($ids);
+}
+
+/**
+ * Carga el nombre de los socios indicados.
+ *
+ * @param int[] $ids
+ * @return array<int, string> Mapa `id => nombre`.
+ */
+function cargarSociosPorIds(array $ids): array
+{
+    if ($ids === []) {
+        return [];
+    }
+
+    $marcadores = implode(', ', array_fill(0, count($ids), '?'));
+    $stmt = db()->prepare(
+        'SELECT `id`, `nombre` FROM `usuarios` WHERE `id` IN (' . $marcadores . ')'
+    );
+    $stmt->execute($ids);
+
+    $socios = [];
+    foreach ($stmt->fetchAll() as $fila) {
+        $socios[(int) $fila['id']] = (string) $fila['nombre'];
+    }
+    return $socios;
+}
+
 /** Devuelve la IP pública del visitante (IPv6 hasta 45 chars). */
 function ipVisitante(): string
 {

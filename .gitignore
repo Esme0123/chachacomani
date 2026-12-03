@@ -13,6 +13,11 @@ backend/uploads/comprobantes/*
 !backend/uploads/comprobantes/.htaccess
 !backend/uploads/comprobantes/index.html
 
+# Imágenes del QR de cobro subidas desde el panel Admin
+backend/uploads/qr/*
+!backend/uploads/qr/.htaccess
+!backend/uploads/qr/index.html
+
 # OS Files
 .DS_Store
 Thumbs.db

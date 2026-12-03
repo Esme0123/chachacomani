@@ -511,26 +511,26 @@ if ($metodo === 'POST') {
             jsonError('Su rol (' . nombreRol($usuario['rol']) . ') no puede emitir deudas.', 403);
         }
 
-        $socioId = (int) ($body['socio_id'] ?? 0);
+        $sociosSolicitados = sociosSolicitadosDesdeBody($body);
         $itemsCrudos = $body['items'];
 
-        if ($socioId <= 0) {
-            jsonError('Debe seleccionar el socio al que se imputan las deudas.', 400);
+        if ($sociosSolicitados === []) {
+            jsonError('Debe seleccionar al menos un socio al que se imputan las deudas.', 400);
         }
         if (empty($itemsCrudos)) {
             jsonError('El lote está vacío: agregue al menos una multa o un aporte.', 400);
         }
 
-        $stmt = db()->prepare('SELECT `id`, `nombre` FROM `usuarios` WHERE `id` = :id');
-        $stmt->execute([':id' => $socioId]);
-        $socio = $stmt->fetch();
-        if (!$socio) {
-            jsonError('El socio seleccionado no existe.', 404);
+        $socios = cargarSociosPorIds($sociosSolicitados);
+        if (count($socios) !== count($sociosSolicitados)) {
+            $faltantes = array_diff($sociosSolicitados, array_keys($socios));
+            jsonError('Uno o más socios seleccionados no existen: ' . implode(', ', $faltantes) . '.', 404);
         }
 
         $pdo = db();
         $deudasCreadas = [];
         $totalLote = 0.0;
+        $porSocio = [];
         try {
             $pdo->beginTransaction();
             $tieneCols = tablaTieneColumna('deudas_multas', 'monto_pagado');
@@ -546,45 +546,59 @@ if ($metodo === 'POST') {
 
             $insertStmt = $pdo->prepare($sqlInsert);
 
-            foreach ($itemsCrudos as $it) {
-                if (!is_array($it)) continue;
-                $tipo = strtolower(trim((string) ($it['tipo'] ?? 'multa')));
-                $tipoBd = in_array($tipo, ['aporte', 'aporte_anexo_2'], true) ? 'aporte_anexo_2' : 'multa_anexo_1';
-                $concepto = textoLimpio($it['concepto'] ?? ($it['infraccion'] ?? ($it['articulo'] ?? 'Deuda')), 255);
-                if ($tipoBd === 'multa_anexo_1' && !empty($it['articulo']) && strpos($concepto, $it['articulo']) === false) {
-                    $concepto = textoLimpio($it['articulo'] . ': ' . $concepto, 255);
-                }
-                $monto = (float) str_replace(',', '.', (string) ($it['monto'] ?? 0));
-                if ($monto <= 0) continue;
+            foreach ($sociosSolicitados as $socioId) {
+                $deudasSocio = [];
+                $totalSocio = 0.0;
 
-                $fechaEmision = trim((string) ($it['fecha_infraccion'] ?? ($it['fecha_emision'] ?? date('Y-m-d H:i:s'))));
-                if (strlen($fechaEmision) === 10) {
-                    $fechaEmision .= ' 00:00:00';
+                foreach ($itemsCrudos as $it) {
+                    if (!is_array($it)) continue;
+                    $tipo = strtolower(trim((string) ($it['tipo'] ?? 'multa')));
+                    $tipoBd = in_array($tipo, ['aporte', 'aporte_anexo_2'], true) ? 'aporte_anexo_2' : 'multa_anexo_1';
+                    $concepto = textoLimpio($it['concepto'] ?? ($it['infraccion'] ?? ($it['articulo'] ?? 'Deuda')), 255);
+                    if ($tipoBd === 'multa_anexo_1' && !empty($it['articulo']) && strpos($concepto, $it['articulo']) === false) {
+                        $concepto = textoLimpio($it['articulo'] . ': ' . $concepto, 255);
+                    }
+                    $monto = (float) str_replace(',', '.', (string) ($it['monto'] ?? 0));
+                    if ($monto <= 0) continue;
+
+                    $fechaEmision = trim((string) ($it['fecha_infraccion'] ?? ($it['fecha_emision'] ?? date('Y-m-d H:i:s'))));
+                    if (strlen($fechaEmision) === 10) {
+                        $fechaEmision .= ' 00:00:00';
+                    }
+
+                    $params = [
+                        ':socio_id' => $socioId,
+                        ':concepto' => $concepto,
+                        ':monto' => round($monto, 2),
+                        ':tipo' => $tipoBd,
+                        ':registrado_por' => (int) $usuario['id'],
+                        ':fecha_emision' => $fechaEmision,
+                    ];
+                    if ($tieneCols) {
+                        $params[':saldo'] = round($monto, 2);
+                    }
+                    $insertStmt->execute($params);
+                    $deudasSocio[] = (int) $pdo->lastInsertId();
+                    $totalSocio += $monto;
                 }
 
-                $params = [
-                    ':socio_id' => $socioId,
-                    ':concepto' => $concepto,
-                    ':monto' => round($monto, 2),
-                    ':tipo' => $tipoBd,
-                    ':registrado_por' => (int) $usuario['id'],
-                    ':fecha_emision' => $fechaEmision,
+                $deudasCreadas = array_merge($deudasCreadas, $deudasSocio);
+                $totalLote += $totalSocio;
+                $porSocio[] = [
+                    'socioId' => $socioId,
+                    'socioNombre' => $socios[$socioId],
+                    'deudasIds' => $deudasSocio,
+                    'monto' => round($totalSocio, 2),
                 ];
-                if ($tieneCols) {
-                    $params[':saldo'] = round($monto, 2);
-                }
-                $insertStmt->execute($params);
-                $deudasCreadas[] = (int) $pdo->lastInsertId();
-                $totalLote += $monto;
-            }
 
-            notificarUsuario(
-                $pdo,
-                $socioId,
-                'Nuevas deudas registradas',
-                'Se registraron ' . count($deudasCreadas) . ' deudas pendientes por un total de Bs. ' . montoDeudaTexto($totalLote)
-                . '. Ingrese a «Mis Deudas y Aportes» para reportar su comprobante de pago.'
-            );
+                notificarUsuario(
+                    $pdo,
+                    $socioId,
+                    'Nuevas deudas registradas',
+                    'Se registraron ' . count($deudasSocio) . ' deudas pendientes por un total de Bs. ' . montoDeudaTexto($totalSocio)
+                    . '. Ingrese a «Mis Deudas y Aportes» para reportar su comprobante de pago.'
+                );
+            }
 
             $pdo->commit();
         } catch (Throwable $e) {
@@ -595,10 +609,16 @@ if ($metodo === 'POST') {
             jsonError('No se pudieron emitir las deudas del lote.', 500);
         }
 
+        $cantidadSocios = count($sociosSolicitados);
         jsonResponse([
             'ok' => true,
             'deudasIds' => $deudasCreadas,
-            'mensaje' => 'Se registraron ' . count($deudasCreadas) . ' deudas pendientes y se notificó al socio.',
+            'porSocio' => $porSocio,
+            'cantidadSocios' => $cantidadSocios,
+            'total' => round($totalLote, 2),
+            'mensaje' => $cantidadSocios === 1
+                ? 'Se registraron ' . count($deudasCreadas) . ' deudas pendientes y se notificó al socio.'
+                : 'Se registraron ' . count($deudasCreadas) . ' deudas pendientes para ' . $cantidadSocios . ' socios y se les notificó individualmente.',
         ], 201);
     }
 
@@ -609,14 +629,14 @@ if ($metodo === 'POST') {
         jsonError('Su rol (' . nombreRol($usuario['rol']) . ') no puede emitir deudas.', 403);
     }
 
-    $socioId = (int) ($body['socio_id'] ?? 0);
+    $sociosSolicitados = sociosSolicitadosDesdeBody($body);
     $concepto = textoLimpio($body['concepto'] ?? '', 255);
     $monto = (float) str_replace(',', '.', (string) ($body['monto'] ?? 0));
     $tipo = strtolower(trim((string) ($body['tipo'] ?? 'multa_anexo_1')));
     $fechaEmision = trim((string) ($body['fecha_emision'] ?? ''));
 
-    if ($socioId <= 0) {
-        jsonError('Debe seleccionar el socio al que se imputa la deuda.', 400);
+    if ($sociosSolicitados === []) {
+        jsonError('Debe seleccionar al menos un socio al que se imputa la deuda.', 400);
     }
     if ($concepto === '') {
         jsonError('Debe indicar el concepto de la multa o aporte.', 400);
@@ -631,62 +651,61 @@ if ($metodo === 'POST') {
         jsonError('La fecha de emisión debe tener el formato AAAA-MM-DD.', 400);
     }
 
-    $stmt = db()->prepare('SELECT `id`, `nombre` FROM `usuarios` WHERE `id` = :id');
-    $stmt->execute([':id' => $socioId]);
-    $socio = $stmt->fetch();
-    if (!$socio) {
-        jsonError('El socio seleccionado no existe.', 404);
+    $socios = cargarSociosPorIds($sociosSolicitados);
+    if (count($socios) !== count($sociosSolicitados)) {
+        $faltantes = array_diff($sociosSolicitados, array_keys($socios));
+        jsonError('Uno o más socios seleccionados no existen: ' . implode(', ', $faltantes) . '.', 404);
     }
 
     $pdo = db();
+    $deudasIds = [];
     try {
         $pdo->beginTransaction();
         $tieneCols = tablaTieneColumna('deudas_multas', 'monto_pagado');
 
         if ($tieneCols) {
-            $pdo->prepare(
+            $insertStmt = $pdo->prepare(
                 'INSERT INTO `deudas_multas`
                     (`socio_id`, `concepto`, `monto`, `monto_pagado`, `saldo_pendiente`, `tipo`, `estado`,
                      `registrado_por`, `fecha_emision`)
                  VALUES
                     (:socio_id, :concepto, :monto, 0.00, :saldo, :tipo, \'pendiente\',
                      :registrado_por, :fecha_emision)'
-            )->execute([
-                ':socio_id' => $socioId,
-                ':concepto' => $concepto,
-                ':monto' => round($monto, 2),
-                ':saldo' => round($monto, 2),
-                ':tipo' => $tipo,
-                ':registrado_por' => (int) $usuario['id'],
-                ':fecha_emision' => $fechaEmision !== '' ? $fechaEmision . ' 00:00:00' : date('Y-m-d H:i:s'),
-            ]);
+            );
         } else {
-            $pdo->prepare(
+            $insertStmt = $pdo->prepare(
                 'INSERT INTO `deudas_multas`
                     (`socio_id`, `concepto`, `monto`, `tipo`, `estado`,
                      `registrado_por`, `fecha_emision`)
                  VALUES
                     (:socio_id, :concepto, :monto, :tipo, \'pendiente\',
                      :registrado_por, :fecha_emision)'
-            )->execute([
+            );
+        }
+
+        foreach ($sociosSolicitados as $socioId) {
+            $params = [
                 ':socio_id' => $socioId,
                 ':concepto' => $concepto,
                 ':monto' => round($monto, 2),
                 ':tipo' => $tipo,
                 ':registrado_por' => (int) $usuario['id'],
                 ':fecha_emision' => $fechaEmision !== '' ? $fechaEmision . ' 00:00:00' : date('Y-m-d H:i:s'),
-            ]);
+            ];
+            if ($tieneCols) {
+                $params[':saldo'] = round($monto, 2);
+            }
+            $insertStmt->execute($params);
+            $deudasIds[] = (int) $pdo->lastInsertId();
+
+            notificarUsuario(
+                $pdo,
+                $socioId,
+                'Nueva deuda registrada',
+                'Se registró una deuda de Bs. ' . montoDeudaTexto($monto) . ' por: ' . $concepto
+                . '. Ingrese a «Mis Deudas y Aportes» para reportar su pago.'
+            );
         }
-
-        $deudaId = (int) $pdo->lastInsertId();
-
-        notificarUsuario(
-            $pdo,
-            $socioId,
-            'Nueva deuda registrada',
-            'Se registró una deuda de Bs. ' . montoDeudaTexto($monto) . ' por: ' . $concepto
-            . '. Ingrese a «Mis Deudas y Aportes» para reportar su pago.'
-        );
 
         $pdo->commit();
     } catch (Throwable $e) {
@@ -697,13 +716,18 @@ if ($metodo === 'POST') {
         jsonError('No se pudo registrar la deuda.', 500);
     }
 
+    $deudaId = $deudasIds[0];
     $stmt = db()->prepare(sqlDeuda() . ' WHERE d.id = :id');
     $stmt->execute([':id' => $deudaId]);
 
     jsonResponse([
         'ok' => true,
         'deuda' => deudaPublica($stmt->fetch() ?: []),
-        'mensaje' => 'Deuda registrada y notificada al socio.',
+        'deudasIds' => $deudasIds,
+        'cantidadSocios' => count($deudasIds),
+        'mensaje' => count($deudasIds) === 1
+            ? 'Deuda registrada y notificada al socio.'
+            : 'Deuda registrada y notificada a ' . count($deudasIds) . ' socios.',
     ], 201);
 }
 
