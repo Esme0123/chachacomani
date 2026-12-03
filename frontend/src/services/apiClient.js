@@ -129,7 +129,7 @@ const ALIAS_PHP = {
   'auth/password': 'auth/password.php',
   'auth/cambiar-password': 'auth/password.php',
   'auth/usuarios': 'auth/usuarios.php',
-  usuarios: 'auth/usuarios.php',
+  usuarios: 'usuarios.php',
   drm: 'drm.php',
   multas: 'multas.php',
   deudas: 'deudas.php',

@@ -63,9 +63,9 @@ const RUTAS_API = [
     'auth/password'         => ['POST' => 'auth/password.php'],
     'auth/cambiar-password' => ['POST' => 'auth/password.php'],
 
-    // Gestión de usuarios y roles (sólo Administrador)
+    // Gestión de usuarios y roles (Administrador y OSI)
     'auth/usuarios'         => ['GET' => 'auth/usuarios.php', 'POST' => 'auth/usuarios.php', 'PUT' => 'auth/usuarios.php'],
-    'usuarios'              => ['GET' => 'auth/usuarios.php', 'POST' => 'auth/usuarios.php', 'PUT' => 'auth/usuarios.php'],
+    'usuarios'              => ['GET' => 'usuarios.php', 'POST' => 'usuarios.php', 'PUT' => 'usuarios.php'],
 
     // Configuración global (el DRM sólo se escribe por el Administrador)
     'drm'                   => ['GET' => 'drm.php', 'POST' => 'drm.php'],

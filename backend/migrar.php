@@ -62,6 +62,18 @@ function columnaExiste(PDO $pdo, string $tabla, string $columna): bool
     return ((int) $stmt->fetchColumn()) > 0;
 }
 
+/** Devuelve la definición de una columna (COLUMN_TYPE) o null si no existe. */
+function tipoColumna(PDO $pdo, string $tabla, string $columna): ?string
+{
+    $stmt = $pdo->prepare(
+        'SELECT COLUMN_TYPE FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :tabla AND COLUMN_NAME = :columna'
+    );
+    $stmt->execute([':tabla' => $tabla, ':columna' => $columna]);
+    $tipo = $stmt->fetchColumn();
+    return $tipo === false ? null : (string) $tipo;
+}
+
 /** ¿Existe el índice con ese nombre en la tabla indicada? */
 function indiceExiste(PDO $pdo, string $tabla, string $indice): bool
 {
@@ -181,7 +193,31 @@ function ejecutarMigracion(array $argumentos): array
         $log('Tabla `' . $tabla . '` creada.', 'ok');
     }
 
-    // 2. Votos: separar los dos documentos normativos ------------------
+    // 2. Usuarios: baja lógica (`activo`) y rol OSI --------------------
+    if (columnaExiste($pdo, 'usuarios', 'activo')) {
+        $log('Columna `usuarios`.`activo` ya existe.');
+    } else {
+        $dll(
+            $pdo,
+            'ALTER TABLE `usuarios` ADD COLUMN `activo` TINYINT(1) NOT NULL DEFAULT 1 AFTER `rol`',
+            'agregar la columna `activo` a `usuarios`',
+            $log
+        );
+    }
+
+    $tipoRol = tipoColumna($pdo, 'usuarios', 'rol');
+    if ($tipoRol !== null && strpos(strtolower($tipoRol), "'osi'") === false) {
+        $dll(
+            $pdo,
+            "ALTER TABLE `usuarios` MODIFY `rol` ENUM('lectura', 'tesorero', 'caja_chica', 'osi', 'admin') NOT NULL DEFAULT 'lectura'",
+            'agregar el rol `osi` al ENUM de `usuarios`.`rol`',
+            $log
+        );
+    } else {
+        $log('El rol `osi` ya está disponible en `usuarios`.`rol`.');
+    }
+
+    // 3. Votos: separar los dos documentos normativos ------------------
     if (columnaExiste($pdo, 'votos_articulos', 'documento')) {
         $log('Columna `votos_articulos`.`documento` ya existe.');
     } else {

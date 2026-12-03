@@ -8,7 +8,7 @@ import EnDesarrolloView from './views/EnDesarrolloView.jsx'
 import ProfileView from './views/ProfileView.jsx'
 import CajaChicaView from './views/CajaChicaView.jsx'
 import TesoreriaView from './views/TesoreriaView.jsx'
-import UsuariosView from './views/UsuariosView.jsx'
+import GestionUsuarios from './components/GestionUsuarios.jsx'
 import { CursorRippleOverlay } from './components/Effects.jsx'
 import { AuthProvider, useAuth } from './context/AuthContext.jsx'
 import { NotificacionesProvider } from './context/NotificacionesContext.jsx'
@@ -161,7 +161,7 @@ function AppShell() {
       )}
 
       {vista === 'usuarios' && usuario && accesoPermitido && (
-        <UsuariosView dark={dark} onNavigate={setVista} onToggleTheme={toggleTheme} />
+        <GestionUsuarios dark={dark} onNavigate={setVista} onToggleTheme={toggleTheme} />
       )}
 
       {(vista === 'home' || vista === 'login' || vista === 'register') && (

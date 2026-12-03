@@ -8,13 +8,14 @@ import {
   PERMISO_GESTIONAR_CAJA_CHICA,
   PERMISO_GESTIONAR_MULTAS,
   PERMISO_GESTIONAR_USUARIOS,
+  ROL_OSI,
 } from '../services/permisosService.js'
 
 export default function Header({ dark, onNavigate, onToggleTheme, onIrAPerfil }) {
   const [bibliotecaAbierto, setBibliotecaAbierto] = useState(false)
   const [menuMovil, setMenuMovil] = useState(false)
   const [bibliotecaMovil, setBibliotecaMovil] = useState(false)
-  const { estaAutenticado, puede } = useAuth()
+  const { estaAutenticado, puede, usuario } = useAuth()
 
   const cerrarTodo = (dest) => {
     setMenuMovil(false)
@@ -61,16 +62,17 @@ export default function Header({ dark, onNavigate, onToggleTheme, onIrAPerfil })
       })
     }
     if (puede(PERMISO_GESTIONAR_USUARIOS)) {
+      const esOsi = usuario?.rol === ROL_OSI
       disponibles.push({
         id: 'usuarios',
-        etiqueta: 'Usuarios y Roles',
-        boton: 'Usuarios y Roles',
-        descripcion: 'Socios, roles y cuentas',
+        etiqueta: esOsi ? 'Panel OSI / Usuarios' : 'Usuarios y Roles',
+        boton: esOsi ? 'Panel OSI / Usuarios' : 'Usuarios y Roles',
+        descripcion: esOsi ? 'Gestión de cuentas y altas masivas' : 'Socios, roles y cuentas',
         icono: '🛡️',
       })
     }
     return disponibles
-  }, [estaAutenticado, puede])
+  }, [estaAutenticado, puede, usuario])
 
   return (
     <header className={`sticky top-0 z-40 ${dark

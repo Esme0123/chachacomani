@@ -24,6 +24,27 @@
  */
 declare(strict_types=1);
 
+/**
+ * Respaldo de las constantes RBAC: normalmente las define `roles.php`, que se
+ * carga antes que esta librería. Se declaran aquí para que auth_lib.php pueda
+ * usarse de forma aislada (scripts de mantenimiento) sin romperse.
+ */
+if (!defined('ROL_OSI')) {
+    define('ROL_OSI', 'osi');
+}
+if (!defined('ROL_ADMIN')) {
+    define('ROL_ADMIN', 'admin');
+}
+if (!defined('PERMISO_GESTIONAR_USUARIOS')) {
+    define('PERMISO_GESTIONAR_USUARIOS', 'usuarios:gestionar');
+}
+
+/** ¿El rol puede gestionar cuentas de socios? (Administrador u OSI) */
+function rolGestionaUsuarios(?string $rol): bool
+{
+    return $rol === ROL_ADMIN || $rol === ROL_OSI;
+}
+
 /** Duración de la sesión en segundos (30 días). */
 const DURACION_SESION_SEGUNDOS = 2592000;
 

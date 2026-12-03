@@ -1,23 +1,23 @@
 /**
  * ============================================================================
- *  SERVICIO DE GESTIÓN DE USUARIOS Y ROLES — sólo Administrador
+ *  SERVICIO DE GESTIÓN DE USUARIOS Y ROLES — Administrador y OSI
  * ============================================================================
- *  Cliente de `backend/api/auth/usuarios.php`. Todas las rutas exigen el
- *  permiso `usuarios:gestionar`, que únicamente tiene el rol ADMIN; cualquier
- *  otro rol recibe 403 del servidor.
+ *  Cliente de `backend/api/usuarios.php`. Todas las rutas exigen el permiso
+ *  `usuarios:gestionar`, que tienen los roles `admin` y `osi`.
  *
- *  Rutas: GET|POST|PUT /api/auth/usuarios
+ *  Rutas: GET|POST|PUT /api/usuarios (y POST ?accion=importar_masivo)
  * ============================================================================
  */
 import { peticion } from './apiClient';
 import { ROLES_SISTEMA } from './permisosService';
 
 /**
- * Lista todos los socios con su rol, estado y resumen de multas.
- * @returns {Promise<{usuarios: object[]}>}
+ * Lista los socios con búsqueda por nombre/correo y filtros de rol y estado.
+ * @param {{q?:string, rol?:string, estado?:'activo'|'inactivo'|'all'}} [filtros]
+ * @returns {Promise<{usuarios: object[], roles: object}>}
  */
-export async function listarUsuarios() {
-  return peticion('auth/usuarios');
+export async function listarUsuarios(filtros = {}) {
+  return peticion('usuarios', { params: filtros });
 }
 
 /**
@@ -26,23 +26,37 @@ export async function listarUsuarios() {
  * @returns {Promise<{usuario: object, mensaje: string}>}
  */
 export async function crearUsuario({ nombre, correo, contrasena, rol }) {
-  return peticion('auth/usuarios', {
+  return peticion('usuarios', {
     metodo: 'POST',
     cuerpo: { nombre, correo, contrasena, rol },
   });
 }
 
 /**
- * Actualiza el rol y/o el estado (activo/inactivo) de un socio.
- * El backend impide degradar o desactivar al último Administrador activo.
+ * Actualiza nombre, correo, rol, contraseña y/o estado (activo/inactivo).
+ * El backend impide degradar o dar de baja al último Administrador activo y
+ * que un usuario se dé de baja a sí mismo.
  * @param {number} id
- * @param {{rol?: string, activo?: boolean}} cambios
+ * @param {{nombre?:string, correo?:string, rol?:string, contrasena?:string, activo?:boolean}} cambios
  * @returns {Promise<{usuario: object, mensaje: string}>}
  */
 export async function actualizarUsuario(id, cambios) {
-  return peticion('auth/usuarios', {
+  return peticion('usuarios', {
     metodo: 'PUT',
     cuerpo: { id, ...cambios },
+  });
+}
+
+/**
+ * Carga masiva de socios ya procesados desde Excel/CSV.
+ * @param {Array<{nombre:string, correo:string, contrasena:string, rol:string}>} filas
+ * @returns {Promise<{insertados:number, omitidos:number, errores:object[]}>}
+ */
+export async function importarMasivo(filas) {
+  return peticion('usuarios', {
+    metodo: 'POST',
+    params: { accion: 'importar_masivo' },
+    cuerpo: { usuarios: filas },
   });
 }
 

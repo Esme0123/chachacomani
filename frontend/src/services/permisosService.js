@@ -15,9 +15,10 @@
 export const ROL_LECTURA = 'lectura';
 export const ROL_TESORERO = 'tesorero';
 export const ROL_CAJA_CHICA = 'caja_chica';
+export const ROL_OSI = 'osi';
 export const ROL_ADMIN = 'admin';
 
-export const ROLES_SISTEMA = [ROL_LECTURA, ROL_TESORERO, ROL_CAJA_CHICA, ROL_ADMIN];
+export const ROLES_SISTEMA = [ROL_LECTURA, ROL_TESORERO, ROL_CAJA_CHICA, ROL_OSI, ROL_ADMIN];
 
 /* -------------------------------------------------------------------------- */
 /* Catálogo de permisos                                                        */
@@ -56,6 +57,10 @@ const PERMISOS_POR_ROL = {
     PERMISO_GESTIONAR_CAJA_CHICA,
     PERMISO_VER_CONTABILIDAD,
   ],
+  [ROL_OSI]: [
+    PERMISO_GESTIONAR_USUARIOS,
+    PERMISO_VER_ESTADISTICAS,
+  ],
   [ROL_ADMIN]: [
     PERMISO_GESTIONAR_USUARIOS,
     PERMISO_GESTIONAR_DRM,
@@ -71,6 +76,7 @@ export const NOMBRES_ROL = {
   [ROL_LECTURA]: 'Lectura (Socio)',
   [ROL_TESORERO]: 'Tesorero',
   [ROL_CAJA_CHICA]: 'Caja Chica',
+  [ROL_OSI]: 'OSI (Gestión de Usuarios)',
   [ROL_ADMIN]: 'Administrador',
 };
 
@@ -82,6 +88,8 @@ export const DESCRIPCIONES_ROL = {
     'Todo lo del rol Lectura, más la gestión de contaduría y sanciones del Anexo I (Cuadro N.º 1 y N.º 2).',
   [ROL_CAJA_CHICA]:
     'Todo lo del rol Lectura, más el panel de ingresos y egresos menores de caja chica.',
+  [ROL_OSI]:
+    'Oficial de Seguridad: alta, edición, baja lógica y carga masiva de cuentas de socios.',
   [ROL_ADMIN]:
     'Control total del sistema, gestión de usuarios y roles, y control exclusivo del DRM.',
 };

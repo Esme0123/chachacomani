@@ -7,7 +7,7 @@
  *  matriz en `frontend/src/services/permisosService.js` SOLO para poder
  *  ocultar botones; la validación real ocurre siempre en este backend.
  *
- *  Los cuatro roles
+ *  Los cinco roles
  *  ----------------
  *   lectura     Socio / Usuario Estándar
  *               Lectura de toda la normativa, emisión de votos y consulta de
@@ -17,6 +17,8 @@
  *               con el botón «Llenar Formulario / Registrar Multa».
  *   caja_chica  Incluye lectura y votos, más el panel de ingresos y egresos
  *               menores de caja chica.
+ *   osi         Oficial de Seguridad / Gestión de Usuarios: administra cuentas
+ *               de socios y altas masivas, sin acceso a la contabilidad.
  *   admin       Control total: usuarios, roles y DRM exclusivo.
  * ============================================================================
  */
@@ -29,9 +31,10 @@ declare(strict_types=1);
 const ROL_LECTURA = 'lectura';
 const ROL_TESORERO = 'tesorero';
 const ROL_CAJA_CHICA = 'caja_chica';
+const ROL_OSI = 'osi';
 const ROL_ADMIN = 'admin';
 
-const ROLES_SISTEMA = [ROL_LECTURA, ROL_TESORERO, ROL_CAJA_CHICA, ROL_ADMIN];
+const ROLES_SISTEMA = [ROL_LECTURA, ROL_TESORERO, ROL_CAJA_CHICA, ROL_OSI, ROL_ADMIN];
 
 /* -------------------------------------------------------------------------- */
 /* Catálogo de permisos                                                        */
@@ -67,6 +70,10 @@ const PERMISOS_POR_ROL = [
         PERMISO_GESTIONAR_CAJA_CHICA,
         PERMISO_VER_CONTABILIDAD,
     ],
+    ROL_OSI => [
+        PERMISO_GESTIONAR_USUARIOS,
+        PERMISO_VER_ESTADISTICAS,
+    ],
     ROL_ADMIN => [
         PERMISO_GESTIONAR_USUARIOS,
         PERMISO_GESTIONAR_DRM,
@@ -92,6 +99,7 @@ const NOMBRES_ROL = [
     ROL_LECTURA   => 'Lectura (Socio)',
     ROL_TESORERO  => 'Tesorero',
     ROL_CAJA_CHICA => 'Caja Chica',
+    ROL_OSI       => 'OSI (Gestión de Usuarios)',
     ROL_ADMIN     => 'Administrador',
 ];
 
@@ -100,6 +108,7 @@ const DESCRIPCIONES_ROL = [
     ROL_LECTURA   => 'Lectura de toda la normativa, emisión de votos y consulta de sus propias multas.',
     ROL_TESORERO  => 'Todo lo del rol Lectura, más la gestión de contaduría y sanciones del Anexo I (Cuadro N.º 1 y N.º 2).',
     ROL_CAJA_CHICA => 'Todo lo del rol Lectura, más el panel de ingresos y egresos menores de caja chica.',
+    ROL_OSI       => 'Oficial de Seguridad: alta, edición, baja lógica y carga masiva de cuentas de socios.',
     ROL_ADMIN     => 'Control total del sistema, gestión de usuarios y roles, y control exclusivo del DRM.',
 ];
 

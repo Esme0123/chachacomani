@@ -23,14 +23,15 @@
 -- ------------------------------------------------------------
 -- 1. USUARIOS Y CONTROL DE ACCESO (RBAC)
 -- ------------------------------------------------------------
--- Roles: lectura | tesorero | caja_chica | admin
+-- Roles: lectura | tesorero | caja_chica | osi | admin
 -- El mapa rol -> permisos vive en backend/api/roles.php
+-- `activo` permite bajas lógicas: se conserva el historial financiero y de votos.
 CREATE TABLE IF NOT EXISTS `usuarios` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `nombre` VARCHAR(150) NOT NULL,
   `correo` VARCHAR(190) NOT NULL,
   `contrasena_hash` VARCHAR(255) NOT NULL,
-  `rol` ENUM('lectura', 'tesorero', 'caja_chica', 'admin') NOT NULL DEFAULT 'lectura',
+  `rol` ENUM('lectura', 'tesorero', 'caja_chica', 'osi', 'admin') NOT NULL DEFAULT 'lectura',
   `activo` TINYINT(1) NOT NULL DEFAULT 1,
   `creado_en` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `actualizado_en` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

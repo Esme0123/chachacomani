@@ -52,7 +52,7 @@ if (!$fila || !verificarContrasena($clave, $fila['contrasena_hash'])) {
 }
 
 if ((int) $fila['activo'] !== 1) {
-    jsonError('Su cuenta está desactivada. Comuníquese con el Administrador del sistema.', 403);
+    jsonError('Su cuenta ha sido dada de baja o suspendida. Comuníquese con administración/OSI.', 403);
 }
 
 $token = crearSesion((int) $fila['id']);
