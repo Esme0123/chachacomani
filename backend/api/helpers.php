@@ -292,6 +292,11 @@ function crearNotificacion(
         return;
     }
 
+    if ($usuarioId === null && $rolDestino === 'socio') {
+        error_log('crearNotificacion: aviso a socio sin usuario_id; se omite.');
+        return;
+    }
+
     $pdo->prepare(
         'INSERT INTO `notificaciones` (`usuario_id`, `rol_destino`, `titulo`, `mensaje`)
          VALUES (:usuario_id, :rol_destino, :titulo, :mensaje)'
@@ -306,7 +311,7 @@ function crearNotificacion(
 /** Aviso dirigido a un socio concreto. */
 function notificarUsuario(PDO $pdo, int $usuarioId, string $titulo, string $mensaje): void
 {
-    crearNotificacion($pdo, $usuarioId, 'socio', $titulo, $mensaje);
+    crearNotificacion($pdo, $usuarioId, null, $titulo, $mensaje);
 }
 
 /**
@@ -338,7 +343,7 @@ function notificarRoles(PDO $pdo, array $roles, string $titulo, string $mensaje)
     $stmt->execute($rolesSistema);
 
     foreach ($stmt->fetchAll() as $usuario) {
-        $rolDestino = $usuario['rol'] === ROL_LECTURA ? 'socio' : (string) $usuario['rol'];
+        $rolDestino = $usuario['rol'] === ROL_LECTURA ? null : (string) $usuario['rol'];
         crearNotificacion($pdo, (int) $usuario['id'], $rolDestino, $titulo, $mensaje);
     }
 }

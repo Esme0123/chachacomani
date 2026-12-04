@@ -183,10 +183,6 @@ try {
     error_log('notificar_pago POST: ' . $e->getMessage());
     jsonError('No se pudo reportar el pago.', 500);
 }
-    }
-    error_log('notificar_pago POST: ' . $e->getMessage());
-    jsonError('No se pudo reportar el pago.', 500);
-}
 
 $stmt = db()->prepare(
     'SELECT d.*, s.nombre AS socio_nombre, s.correo AS socio_correo

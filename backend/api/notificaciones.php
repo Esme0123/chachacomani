@@ -4,9 +4,9 @@
  *  NOTIFICACIONES — Campana de avisos del Header
  * ============================================================================
  *   GET /api/notificaciones
- *        Devuelve los avisos del usuario autenticado (máx. 50) y el contador
- *        de no leídos. También incluye avisos dirigidos a su rol cuando la fila
- *        no tiene un usuario concreto (`usuario_id` NULL).
+ *        Devuelve los avisos del usuario autenticado (máx. 30) y el contador
+ *        de no leídos. El staff también ve avisos dirigidos a su rol cuando la
+ *        fila no tiene un usuario concreto (`usuario_id` NULL).
  *
  *   PUT /api/notificaciones
  *        Body: { "id": 12 }        -> marca un aviso como leído.
@@ -37,8 +37,15 @@ if (!tablaTieneColumna('notificaciones', 'id')) {
 }
 
 $usuario = exigirUsuario();
-$usuarioId = (int) $usuario['id'];
-$rolDestino = $usuario['rol'] === ROL_LECTURA ? 'socio' : (string) $usuario['rol'];
+$uid = (int) ($usuario['id'] ?? 0);
+$rol = trim((string) ($usuario['rol'] ?? ''));
+
+if ($uid <= 0) {
+    if ($metodo === 'GET') {
+        jsonResponse(['ok' => true, 'notificaciones' => [], 'noLeidas' => 0]);
+    }
+    jsonError('Sesión no válida.', 401);
+}
 
 /** Proyecta una fila de `notificaciones` al JSON del frontend. */
 function notificacionPublica(array $fila): array
@@ -57,41 +64,29 @@ function notificacionPublica(array $fila): array
 /**
  * Condición SQL de visibilidad de avisos según el rol autenticado.
  *
- *  · Socio (`lectura`) y OSI: SÓLO sus propias filas (`usuario_id = :usuario_id`).
- *    OSI además nunca recibe avisos de gestión financiera.
- *  · Staff financiero (`tesorero`, `caja_chica`, `admin`): sus propias filas o
- *    avisos dirigidos a su rol cuando la fila no tiene usuario concreto.
+ *  · Staff (`admin`, `tesorero`, `caja_chica`): sus propias filas o avisos
+ *    dirigidos a su rol cuando la fila no tiene usuario concreto.
+ *  · Resto (`lectura`, `osi`): estrictamente sus propias filas.
  *
  * @return array{0:string,1:array<string,int|string>}
  */
-function filtroNotificaciones(int $usuarioId, string $rol): array
+function filtroNotificaciones(int $uid, string $rol): array
 {
-    $staffFinanciero = in_array($rol, [ROL_TESORERO, ROL_CAJA_CHICA, ROL_ADMIN], true);
-
-    if ($staffFinanciero) {
+    if (in_array($rol, [ROL_ADMIN, ROL_TESORERO, ROL_CAJA_CHICA], true)) {
         return [
-            '(`usuario_id` = :usuario_id OR (`usuario_id` IS NULL AND `rol_destino` = :rol))',
-            [':usuario_id' => $usuarioId, ':rol' => $rol],
+            '(`usuario_id` = :uid OR (`usuario_id` IS NULL AND `rol_destino` = :rol))',
+            [':uid' => $uid, ':rol' => $rol],
         ];
     }
 
-    if ($rol === ROL_OSI) {
-        return [
-            "`usuario_id` = :usuario_id
-             AND (`rol_destino` IS NULL OR `rol_destino` NOT IN ('tesorero', 'caja_chica', 'admin'))",
-            [':usuario_id' => $usuarioId],
-        ];
-    }
-
-    // Socio / lectura: estrictamente sus alertas personales.
     return [
-        '`usuario_id` = :usuario_id',
-        [':usuario_id' => $usuarioId],
+        '`usuario_id` = :uid',
+        [':uid' => $uid],
     ];
 }
 
 if ($metodo === 'GET') {
-    [$filtro, $parametros] = filtroNotificaciones($usuarioId, $rolDestino);
+    [$filtro, $parametros] = filtroNotificaciones($uid, $rol);
 
     try {
         $stmt = db()->prepare(
@@ -99,7 +94,7 @@ if ($metodo === 'GET') {
                FROM `notificaciones`
               WHERE $filtro
            ORDER BY `creado_en` DESC, `id` DESC
-              LIMIT 50"
+              LIMIT 30"
         );
         $stmt->execute($parametros);
         $notificaciones = array_map('notificacionPublica', $stmt->fetchAll());
@@ -134,7 +129,7 @@ if (!$todas && $id <= 0) {
     jsonError('Indique el `id` del aviso o `todas: true`.', 400);
 }
 
-[$filtro, $parametros] = filtroNotificaciones($usuarioId, $rolDestino);
+[$filtro, $parametros] = filtroNotificaciones($uid, $rol);
 
 try {
     if ($todas) {

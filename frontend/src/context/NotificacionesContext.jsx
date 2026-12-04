@@ -121,8 +121,10 @@ export function NotificacionesProvider({ children }) {
         console.error('No se pudieron cargar las notificaciones:', error)
       }
     } finally {
-      enVueloRef.current = false
-      if (!silencioso) setCargando(false)
+      if (generacion === generacionRef.current) {
+        enVueloRef.current = false
+        if (!silencioso) setCargando(false)
+      }
     }
   }, [estaAutenticado, mostrarAviso])
 
@@ -161,12 +163,19 @@ export function NotificacionesProvider({ children }) {
       setNoLeidas(0)
       setCargando(false)
       cerrarAviso()
+      enVueloRef.current = false
       idsPreviosRef.current = new Set()
       ultimoIdRef.current = null
       primeraCargaRef.current = true
       return undefined
     }
 
+    // Al cambiar de usuario se descarta por completo el estado anterior para no
+    // mostrar avisos de la sesión previa mientras llega la primera respuesta.
+    setNotificaciones([])
+    setNoLeidas(0)
+    cerrarAviso()
+    enVueloRef.current = false
     primeraCargaRef.current = true
     idsPreviosRef.current = new Set()
     ultimoIdRef.current = null

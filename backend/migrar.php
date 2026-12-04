@@ -474,7 +474,39 @@ function ejecutarMigracion(array $argumentos): array
         $log('El estado del DRM ya está configurado en `configuraciones` (se conserva).');
     }
 
-    // 7. Administrador inicial ----------------------------------------
+    // 7. Usuario OSI predeterminado -----------------------------------
+    try {
+        $stmt = $pdo->prepare('SELECT COUNT(*) FROM `usuarios` WHERE `rol` = :rol');
+        $stmt->execute([':rol' => ROL_OSI]);
+        if ((int) $stmt->fetchColumn() > 0) {
+            $log('Ya existe un usuario con rol OSI; no se crea otro.');
+        } else {
+            $correoOsi = 'osi@chachacomani.com';
+            $stmt = $pdo->prepare('SELECT `id` FROM `usuarios` WHERE `correo` = :correo');
+            $stmt->execute([':correo' => $correoOsi]);
+            if ($stmt->fetchColumn() !== false) {
+                $log(
+                    'No se pudo crear el usuario OSI: el correo ' . $correoOsi . ' ya está registrado.',
+                    'error'
+                );
+            } else {
+                $pdo->prepare(
+                    'INSERT INTO `usuarios` (`nombre`, `correo`, `contrasena_hash`, `rol`)
+                     VALUES (:nombre, :correo, :hash, :rol)'
+                )->execute([
+                    ':nombre' => 'Soporte OSI',
+                    ':correo' => $correoOsi,
+                    ':hash'   => password_hash('OsiChacha2026*', PASSWORD_DEFAULT),
+                    ':rol'    => ROL_OSI,
+                ]);
+                $log('Usuario OSI predeterminado creado: ' . $correoOsi, 'ok');
+            }
+        }
+    } catch (Throwable $e) {
+        $log('No se pudo preparar el usuario OSI: ' . $e->getMessage(), 'error');
+    }
+
+    // 8. Administrador inicial ----------------------------------------
     if (!in_array('--crear-admin', $argumentos, true)) {
         return $registro;
     }
