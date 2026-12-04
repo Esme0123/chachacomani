@@ -94,6 +94,16 @@ const PERMISOS_BASE = [
     PERMISO_VER_MULTAS_PROPIAS,
 ];
 
+/**
+ * Permisos de gestión financiera que el rol `osi` NUNCA debe recibir.
+ * Se aplican como salvaguarda incluso si en el futuro se edita la matriz.
+ */
+const PERMISOS_FINANCIEROS = [
+    PERMISO_GESTIONAR_MULTAS,
+    PERMISO_VER_CONTABILIDAD,
+    PERMISO_GESTIONAR_CAJA_CHICA,
+];
+
 /** Etiquetas legibles para la interfaz de gestión de usuarios. */
 const NOMBRES_ROL = [
     ROL_LECTURA   => 'Lectura (Socio)',
@@ -132,6 +142,10 @@ function permisosDeRol(?string $rol): array
         return PERMISOS_BASE; // un rol desconocido nunca concede más que lectura
     }
     $permisos = array_merge(PERMISOS_BASE, PERMISOS_POR_ROL[$rol]);
+    // Aislamiento estricto: OSI sólo gestiona cuentas, nunca finanzas.
+    if ($rol === ROL_OSI) {
+        $permisos = array_diff($permisos, PERMISOS_FINANCIEROS);
+    }
     return array_values(array_unique($permisos));
 }
 

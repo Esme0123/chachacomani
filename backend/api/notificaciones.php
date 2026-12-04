@@ -23,6 +23,10 @@ require_once __DIR__ . '/auth_lib.php';
 enviarCors();
 manejarPreflight();
 
+// La campana se consulta por polling: nunca debe servirse desde caché.
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+
 $metodo = metodoHttp();
 if (!in_array($metodo, ['GET', 'PUT'], true)) {
     jsonError('Método no permitido. Use GET o PUT.', 405);
@@ -50,27 +54,63 @@ function notificacionPublica(array $fila): array
     ];
 }
 
+/**
+ * Condición SQL de visibilidad de avisos según el rol autenticado.
+ *
+ *  · Socio (`lectura`) y OSI: SÓLO sus propias filas (`usuario_id = :usuario_id`).
+ *    OSI además nunca recibe avisos de gestión financiera.
+ *  · Staff financiero (`tesorero`, `caja_chica`, `admin`): sus propias filas o
+ *    avisos dirigidos a su rol cuando la fila no tiene usuario concreto.
+ *
+ * @return array{0:string,1:array<string,int|string>}
+ */
+function filtroNotificaciones(int $usuarioId, string $rol): array
+{
+    $staffFinanciero = in_array($rol, [ROL_TESORERO, ROL_CAJA_CHICA, ROL_ADMIN], true);
+
+    if ($staffFinanciero) {
+        return [
+            '(`usuario_id` = :usuario_id OR (`usuario_id` IS NULL AND `rol_destino` = :rol))',
+            [':usuario_id' => $usuarioId, ':rol' => $rol],
+        ];
+    }
+
+    if ($rol === ROL_OSI) {
+        return [
+            "`usuario_id` = :usuario_id
+             AND (`rol_destino` IS NULL OR `rol_destino` NOT IN ('tesorero', 'caja_chica', 'admin'))",
+            [':usuario_id' => $usuarioId],
+        ];
+    }
+
+    // Socio / lectura: estrictamente sus alertas personales.
+    return [
+        '`usuario_id` = :usuario_id',
+        [':usuario_id' => $usuarioId],
+    ];
+}
+
 if ($metodo === 'GET') {
+    [$filtro, $parametros] = filtroNotificaciones($usuarioId, $rolDestino);
+
     try {
         $stmt = db()->prepare(
-            'SELECT `id`, `usuario_id`, `rol_destino`, `titulo`, `mensaje`, `leido`, `creado_en`
+            "SELECT `id`, `usuario_id`, `rol_destino`, `titulo`, `mensaje`, `leido`, `creado_en`
                FROM `notificaciones`
-              WHERE `usuario_id` = :usuario_id
-                 OR (`usuario_id` IS NULL AND `rol_destino` = :rol)
+              WHERE $filtro
            ORDER BY `creado_en` DESC, `id` DESC
-              LIMIT 50'
+              LIMIT 50"
         );
-        $stmt->execute([':usuario_id' => $usuarioId, ':rol' => $rolDestino]);
+        $stmt->execute($parametros);
         $notificaciones = array_map('notificacionPublica', $stmt->fetchAll());
 
         $stmt = db()->prepare(
-            'SELECT COUNT(*)
+            "SELECT COUNT(*)
                FROM `notificaciones`
               WHERE `leido` = 0
-                AND (`usuario_id` = :usuario_id
-                     OR (`usuario_id` IS NULL AND `rol_destino` = :rol))'
+                AND $filtro"
         );
-        $stmt->execute([':usuario_id' => $usuarioId, ':rol' => $rolDestino]);
+        $stmt->execute($parametros);
         $noLeidas = (int) $stmt->fetchColumn();
     } catch (PDOException $e) {
         error_log('notificaciones GET: ' . $e->getMessage());
@@ -94,35 +134,34 @@ if (!$todas && $id <= 0) {
     jsonError('Indique el `id` del aviso o `todas: true`.', 400);
 }
 
+[$filtro, $parametros] = filtroNotificaciones($usuarioId, $rolDestino);
+
 try {
     if ($todas) {
         $stmt = db()->prepare(
-            'UPDATE `notificaciones`
+            "UPDATE `notificaciones`
                 SET `leido` = 1
               WHERE `leido` = 0
-                AND (`usuario_id` = :usuario_id
-                     OR (`usuario_id` IS NULL AND `rol_destino` = :rol))'
+                AND $filtro"
         );
-        $stmt->execute([':usuario_id' => $usuarioId, ':rol' => $rolDestino]);
+        $stmt->execute($parametros);
     } else {
         $stmt = db()->prepare(
-            'UPDATE `notificaciones`
+            "UPDATE `notificaciones`
                 SET `leido` = 1
               WHERE `id` = :id
-                AND (`usuario_id` = :usuario_id
-                     OR (`usuario_id` IS NULL AND `rol_destino` = :rol))'
+                AND $filtro"
         );
-        $stmt->execute([':id' => $id, ':usuario_id' => $usuarioId, ':rol' => $rolDestino]);
+        $stmt->execute([':id' => $id] + $parametros);
     }
 
     $stmt = db()->prepare(
-        'SELECT COUNT(*)
+        "SELECT COUNT(*)
            FROM `notificaciones`
           WHERE `leido` = 0
-            AND (`usuario_id` = :usuario_id
-                 OR (`usuario_id` IS NULL AND `rol_destino` = :rol))'
+            AND $filtro"
     );
-    $stmt->execute([':usuario_id' => $usuarioId, ':rol' => $rolDestino]);
+    $stmt->execute($parametros);
     $noLeidas = (int) $stmt->fetchColumn();
 } catch (PDOException $e) {
     error_log('notificaciones PUT: ' . $e->getMessage());

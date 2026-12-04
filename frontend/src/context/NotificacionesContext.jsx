@@ -16,18 +16,19 @@ import {
  *  Fuente única de la campana del Header. Mantiene el contador de no leídas
  *  sincronizado con MySQL sin recargar la página mediante:
  *
- *    1. Polling ligero cada 7 s (sólo con la pestaña visible).
+ *    1. Polling global cada 4 s, ininterrumpido mientras haya sesión.
  *    2. Revalidación inmediata al enfocar la ventana o volver a la pestaña.
  *
- *  Al detectar avisos nuevos (comparando los IDs ya conocidos) muestra un
- *  toast flotante y reproduce un tono discreto. El toast se monta aquí una
- *  sola vez, aunque el Header renderice la campana en escritorio y móvil.
+ *  Al detectar avisos nuevos (comparando el ID más reciente con el último
+ *  conocido en un `useRef`) muestra un toast flotante y reproduce un tono
+ *  discreto. El toast se monta aquí una sola vez, aunque el Header renderice
+ *  la campana en escritorio y móvil.
  *
  *  Toda suscripción (intervalo y listeners) se libera en el cleanup del
  *  useEffect y en el desmontaje del proveedor.
  * ============================================================================
  */
-const INTERVALO_MS = 7000
+const INTERVALO_MS = 4000
 const DURACION_TOAST_MS = 6000
 
 const NotificacionesContext = createContext(null)
@@ -42,6 +43,7 @@ export function NotificacionesProvider({ children }) {
   const [aviso, setAviso] = useState(null)
 
   const idsPreviosRef = useRef(new Set())
+  const ultimoIdRef = useRef(null)
   const primeraCargaRef = useRef(true)
   const enVueloRef = useRef(false)
   const avisoTimerRef = useRef(null)
@@ -95,15 +97,25 @@ export function NotificacionesProvider({ children }) {
       setNoLeidas(Number(json?.noLeidas) || 0)
 
       const idsActuales = new Set(lista.map((n) => n.id))
+      const idMasReciente = lista.reduce(
+        (maximo, n) => Math.max(maximo, Number(n.id) || 0),
+        0
+      )
 
       if (primeraCargaRef.current) {
         primeraCargaRef.current = false
       } else {
-        const nuevas = lista.filter((n) => !idsPreviosRef.current.has(n.id))
-        if (nuevas.length > 0) mostrarAviso(nuevas)
+        // Se compara el ID más reciente con el último conocido: si la base de
+        // datos insertó una fila nueva, se actualiza campana, toast y sonido.
+        const ultimoConocido = ultimoIdRef.current ?? 0
+        if (idMasReciente > ultimoConocido) {
+          const nuevas = lista.filter((n) => !idsPreviosRef.current.has(n.id))
+          if (nuevas.length > 0) mostrarAviso(nuevas)
+        }
       }
 
       idsPreviosRef.current = idsActuales
+      ultimoIdRef.current = idMasReciente || ultimoIdRef.current
     } catch (error) {
       if (!silencioso) {
         console.error('No se pudieron cargar las notificaciones:', error)
@@ -150,20 +162,20 @@ export function NotificacionesProvider({ children }) {
       setCargando(false)
       cerrarAviso()
       idsPreviosRef.current = new Set()
+      ultimoIdRef.current = null
       primeraCargaRef.current = true
       return undefined
     }
 
     primeraCargaRef.current = true
     idsPreviosRef.current = new Set()
+    ultimoIdRef.current = null
 
     recargar({ silencioso: false })
 
-    const alTic = () => {
-      if (document.visibilityState === 'visible') {
-        recargar({ silencioso: true })
-      }
-    }
+    // Polling global ininterrumpido: consulta cada 4 s aunque el usuario
+    // permanezca quieto en la misma pantalla.
+    const alTic = () => recargar({ silencioso: true })
     const alVolverVisible = () => {
       if (document.visibilityState === 'visible') {
         recargar({ silencioso: true })

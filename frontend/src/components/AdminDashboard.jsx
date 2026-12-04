@@ -285,9 +285,9 @@ export default function AdminDashboard({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-[170px_1fr] gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-4">
                     <div className="flex flex-col items-center gap-2">
-                      <div className="flex h-40 w-40 items-center justify-center rounded-xl border border-sand-300 bg-white p-2 dark:border-slate-700">
+                      <div className="flex h-56 w-56 items-center justify-center rounded-2xl border border-sand-300 bg-white p-3 dark:border-slate-700">
                         {qrVistaPrevia || configuracionQr?.qrCobroUrl ? (
                           <img
                             src={qrVistaPrevia || configuracionQr.qrCobroUrl}
@@ -311,7 +311,7 @@ export default function AdminDashboard({
                         {qrArchivo ? 'Cambiar imagen' : 'Subir imagen'}
                         <input
                           type="file"
-                          accept="image/jpeg,image/png,image/webp"
+                          accept="image/*"
                           onChange={manejarArchivoQr}
                           onClick={(e) => { e.target.value = ''; }}
                           className="sr-only"
@@ -327,7 +327,7 @@ export default function AdminDashboard({
                         { campo: 'banco', etiqueta: 'Banco', placeholder: 'Ej. Banco Unión' },
                         { campo: 'numeroCuenta', etiqueta: 'N° de cuenta', placeholder: 'Ej. 100000123456' },
                         { campo: 'titular', etiqueta: 'Titular', placeholder: 'Cooperativa Minera…' },
-                        { campo: 'telefono', etiqueta: 'Teléfono de Tesorería', placeholder: 'Ej. 70000000' },
+                        { campo: 'telefono', etiqueta: 'WhatsApp de Tesorería', placeholder: 'Ej. 70000000' },
                       ].map(({ campo, etiqueta, placeholder }) => (
                         <div key={campo}>
                           <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted dark:text-slate-400">

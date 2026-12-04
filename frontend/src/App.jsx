@@ -9,12 +9,14 @@ import ProfileView from './views/ProfileView.jsx'
 import CajaChicaView from './views/CajaChicaView.jsx'
 import TesoreriaView from './views/TesoreriaView.jsx'
 import GestionUsuarios from './components/GestionUsuarios.jsx'
+import ConfiguracionQrView from './views/ConfiguracionQrView.jsx'
 import { CursorRippleOverlay } from './components/Effects.jsx'
 import { AuthProvider, useAuth } from './context/AuthContext.jsx'
 import { NotificacionesProvider } from './context/NotificacionesContext.jsx'
 import { DRMProvider } from './context/DRMContext.jsx'
 import {
   PERMISO_GESTIONAR_CAJA_CHICA,
+  PERMISO_GESTIONAR_DRM,
   PERMISO_VER_CONTABILIDAD,
   PERMISO_GESTIONAR_USUARIOS,
   PERMISO_GESTIONAR_MULTAS,
@@ -65,9 +67,11 @@ function AppShell() {
     'caja-chica': [PERMISO_VER_CONTABILIDAD, PERMISO_GESTIONAR_CAJA_CHICA],
     tesoreria: [PERMISO_GESTIONAR_MULTAS],
     usuarios: [PERMISO_GESTIONAR_USUARIOS],
+    'configuracion-qr': [PERMISO_GESTIONAR_DRM],
   }
   const accesoPermitido = !ACCESO_VISTA[vista]
     || ACCESO_VISTA[vista].some((permiso) => puede(permiso))
+  const accesoDenegado = Boolean(ACCESO_VISTA[vista]) && Boolean(usuario) && !accesoPermitido
 
   /**
    * Navega a la vista de perfil, opcionalmente a una de sus secciones.
@@ -109,6 +113,41 @@ function AppShell() {
           <p className="font-mono text-[11px] text-[#294669]/70 dark:text-[#476EAE]">
             Verificando su sesión…
           </p>
+        </div>
+      </div>
+    )
+  }
+
+  // Barrera de navegación: si un rol intenta abrir por estado/URL una vista
+  // financiera que no le corresponde (p. ej. OSI en Caja Chica o Tesorería),
+  // se muestra un 403 explícito en lugar de una pantalla vacía.
+  if (accesoDenegado) {
+    return (
+      <div className={`min-h-screen flex items-center justify-center px-6 ${dark ? 'bg-[#0D0B61]' : 'bg-slate-50'}`}>
+        <div className={`max-w-md w-full rounded-2xl border p-8 text-center space-y-4 ${dark ? 'border-[#294669] bg-[#0D0B61]/80' : 'border-[#294669]/20 bg-white'}`}>
+          <p className="font-mono text-5xl font-bold text-rose-500">403</p>
+          <h1 className={`font-display font-bold text-xl ${dark ? 'text-white' : 'text-[#0D0B61]'}`}>
+            Acceso Denegado
+          </h1>
+          <p className={`font-mono text-xs leading-relaxed ${dark ? 'text-slate-400' : 'text-[#294669]/70'}`}>
+            Su rol no tiene permiso para acceder a esta vista financiera.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+            {puede(PERMISO_GESTIONAR_USUARIOS) && (
+              <button
+                onClick={() => setVista('usuarios')}
+                className="font-display font-semibold text-sm px-4 py-2 rounded-lg text-white bg-[#7B4BC9] hover:bg-[#6840ad] transition-colors"
+              >
+                Ir a Gestión de Usuarios
+              </button>
+            )}
+            <button
+              onClick={() => setVista('home')}
+              className={`font-display font-semibold text-sm px-4 py-2 rounded-lg border transition-colors ${dark ? 'border-[#48B3AF]/60 text-[#48B3AF] hover:bg-[#48B3AF]/10' : 'border-[#294669]/40 text-[#294669] hover:bg-[#294669]/6'}`}
+            >
+              Volver al Inicio
+            </button>
+          </div>
         </div>
       </div>
     )
@@ -162,6 +201,10 @@ function AppShell() {
 
       {vista === 'usuarios' && usuario && accesoPermitido && (
         <GestionUsuarios dark={dark} onNavigate={setVista} onToggleTheme={toggleTheme} />
+      )}
+
+      {vista === 'configuracion-qr' && usuario && accesoPermitido && (
+        <ConfiguracionQrView dark={dark} onNavigate={setVista} onToggleTheme={toggleTheme} />
       )}
 
       {(vista === 'home' || vista === 'login' || vista === 'register') && (

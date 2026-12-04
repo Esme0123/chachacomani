@@ -1,10 +1,12 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { UserCog, KeyRound, Gavel, LogOut, Wallet, Receipt } from 'lucide-react'
+import { UserCog, KeyRound, Gavel, LogOut, Wallet, Receipt, Settings } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import {
   PERMISO_GESTIONAR_CAJA_CHICA,
   PERMISO_GESTIONAR_USUARIOS,
+  ROL_ADMIN,
+  ROL_OSI,
 } from '../services/permisosService.js'
 
 /**
@@ -99,9 +101,18 @@ export default function PerfilMenu({ dark, onNavigate, onIrAPerfil }) {
   if (puede(PERMISO_GESTIONAR_USUARIOS)) {
     items.push({
       clave: 'usuarios',
-      etiqueta: 'Usuarios y Roles',
+      etiqueta: usuario?.rol === ROL_OSI ? 'Gestión de Usuarios' : 'Usuarios y Roles',
       icono: UserCog,
       accion: () => navegar('usuarios'),
+    })
+  }
+
+  if (usuario?.rol === ROL_ADMIN) {
+    items.push({
+      clave: 'configuracion-qr',
+      etiqueta: 'Configuración QR / Pagos',
+      icono: Settings,
+      accion: () => navegar('configuracion-qr'),
     })
   }
 

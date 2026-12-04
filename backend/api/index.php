@@ -84,6 +84,7 @@ const RUTAS_API = [
     // QR oficial de cobro y datos de la cuenta bancaria (POST sólo Admin).
     'configuracion-qr'      => ['GET' => 'configuracion_qr.php', 'POST' => 'configuracion_qr.php'],
     'configuracion_qr'      => ['GET' => 'configuracion_qr.php', 'POST' => 'configuracion_qr.php'],
+    'configuraciones'       => ['GET' => 'configuraciones.php', 'POST' => 'configuraciones.php'],
 
     // Votación de artículos
     'votos'                 => ['GET' => 'mis_votos.php', 'POST' => 'votar.php'],

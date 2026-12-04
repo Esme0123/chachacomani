@@ -4,8 +4,8 @@
  * ============================================================================
  *  Cliente de `backend/api/configuracion_qr.php`.
  *
- *  GET  /api/configuracion-qr   -> URL del QR vigente + datos de la cuenta.
- *  POST /api/configuracion-qr   -> sólo Administrador: sube la imagen del QR
+ *  GET  /api/configuraciones   -> URL del QR vigente + datos de la cuenta.
+ *  POST /api/configuraciones   -> sólo Administrador: sube la imagen del QR
  *                                  y/o actualiza los datos bancarios.
  * ============================================================================
  */
@@ -41,7 +41,7 @@ export function normalizarConfiguracionQr(json) {
  * @returns {Promise<{qrCobroUrl: string|null, datosCuenta: object}>}
  */
 export async function obtenerConfiguracionQr() {
-  const json = await peticion('configuracion-qr');
+  const json = await peticion('configuraciones');
   return normalizarConfiguracionQr(json);
 }
 
@@ -59,11 +59,11 @@ export async function actualizarConfiguracionQr(datos = {}) {
     if (datos.titular !== undefined) formData.append('titular', datos.titular);
     if (datos.telefono !== undefined) formData.append('telefono', datos.telefono);
     formData.append('qr', datos.archivo);
-    const json = await peticion('configuracion-qr', { metodo: 'POST', formData });
+    const json = await peticion('configuraciones', { metodo: 'POST', formData });
     return { ...normalizarConfiguracionQr(json), mensaje: json?.mensaje };
   }
 
-  const json = await peticion('configuracion-qr', {
+  const json = await peticion('configuraciones', {
     metodo: 'POST',
     cuerpo: {
       banco: datos.banco,

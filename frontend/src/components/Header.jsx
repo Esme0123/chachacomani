@@ -8,6 +8,7 @@ import {
   PERMISO_GESTIONAR_CAJA_CHICA,
   PERMISO_GESTIONAR_MULTAS,
   PERMISO_GESTIONAR_USUARIOS,
+  ROL_ADMIN,
   ROL_OSI,
 } from '../services/permisosService.js'
 
@@ -65,10 +66,20 @@ export default function Header({ dark, onNavigate, onToggleTheme, onIrAPerfil })
       const esOsi = usuario?.rol === ROL_OSI
       disponibles.push({
         id: 'usuarios',
-        etiqueta: esOsi ? 'Panel OSI / Usuarios' : 'Usuarios y Roles',
-        boton: esOsi ? 'Panel OSI / Usuarios' : 'Usuarios y Roles',
+        etiqueta: esOsi ? 'Gestión de Usuarios' : 'Usuarios y Roles',
+        boton: esOsi ? 'Gestión de Usuarios' : 'Usuarios y Roles',
         descripcion: esOsi ? 'Gestión de cuentas y altas masivas' : 'Socios, roles y cuentas',
         icono: '🛡️',
+      })
+    }
+    // El Administrador administra la imagen del QR y los datos bancarios.
+    if (usuario?.rol === ROL_ADMIN) {
+      disponibles.push({
+        id: 'configuracion-qr',
+        etiqueta: 'Configuración QR / Pagos',
+        boton: 'Configuración QR / Pagos',
+        descripcion: 'Imagen del QR, banco, cuenta y WhatsApp de Tesorería',
+        icono: '⚙️',
       })
     }
     return disponibles

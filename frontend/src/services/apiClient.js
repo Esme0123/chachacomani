@@ -141,6 +141,8 @@ const ALIAS_PHP = {
   cobros: 'cobros.php',
   'configuracion-qr': 'configuracion_qr.php',
   configuracion_qr: 'configuracion_qr.php',
+  configuraciones: 'configuraciones.php',
+  'configuraciones.php': 'configuraciones.php',
   votos: 'votar.php',
   votar: 'votar.php',
   'mis-votos': 'mis_votos.php',
@@ -230,6 +232,11 @@ export async function peticion(ruta, opciones = {}) {
       // Con FormData el navegador debe fijar el Content-Type (incluye boundary).
       headers: cabeceras({ metodo, cuerpo: formData ? undefined : cuerpo, token }),
     };
+    if (metodo === 'GET') {
+      // El polling de notificaciones y demás consultas en vivo nunca debe
+      // reutilizar una respuesta cacheada.
+      opcionesFetch.cache = 'no-store';
+    }
     if (formData) {
       opcionesFetch.body = formData;
     } else if (cuerpo !== undefined) {
