@@ -1,17 +1,16 @@
 /**
  * Reglamento Interno editable.
  *
- * La lectura es pública y devuelve los artículos ya agrupados por capítulo con
- * la forma que consume `NormativaReaderView`. La escritura está reservada al
- * rol `admin` desde el lector normativo.
+ * La lectura es pública y devuelve las filas de MySQL; la vista las agrupa por
+ * capítulo. La escritura está reservada al rol `admin`.
  */
 import { peticion } from './apiClient';
 
-/** Lista los capítulos y artículos del Reglamento Interno. */
+/** Lista los artículos del Reglamento Interno como filas planas. */
 export async function listarReglamento() {
   const json = await peticion('reglamento');
   return {
-    capitulos: Array.isArray(json?.capitulos) ? json.capitulos : [],
+    articulos: Array.isArray(json?.articulos) ? json.articulos : [],
     totalArticulos: Number(json?.totalArticulos ?? 0),
   };
 }

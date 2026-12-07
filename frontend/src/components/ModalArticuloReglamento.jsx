@@ -18,6 +18,11 @@ function siguienteNumero(capitulo) {
   return numeros.length > 0 ? String(Math.max(...numeros) + 1) : '';
 }
 
+function normalizarCapituloEntero(valor) {
+  const numero = Number.parseInt(String(valor ?? ''), 10);
+  return Number.isFinite(numero) && numero > 0 ? String(numero) : '';
+}
+
 export default function ModalArticuloReglamento({
   abierto,
   articulo,
@@ -34,7 +39,7 @@ export default function ModalArticuloReglamento({
   const inicial = useMemo(() => {
     if (articulo) {
       return {
-        capituloNumero: articulo.capituloNumero || capituloInicial?.numero_romano || '',
+        capituloNumero: articulo.capituloNumero || articulo.capitulo_numero || '',
         capituloTitulo: articulo.capituloTitulo || capituloInicial?.titulo || '',
         articuloNumero: String(articulo.numero ?? ''),
         titulo: articulo.denominacion || '',
@@ -45,7 +50,7 @@ export default function ModalArticuloReglamento({
 
     return {
       ...FORM_VACIO,
-      capituloNumero: capituloInicial?.numero_romano || '',
+      capituloNumero: capituloInicial?.numero || '',
       capituloTitulo: capituloInicial?.titulo || '',
       articuloNumero: siguienteNumero(capituloInicial),
     };
@@ -62,12 +67,14 @@ export default function ModalArticuloReglamento({
     if (guardando) return;
 
     const datos = {
-      capitulo_numero: form.capituloNumero.trim(),
+      capitulo_numero: normalizarCapituloEntero(form.capituloNumero),
       capitulo_titulo: form.capituloTitulo.trim(),
       articulo_numero: form.articuloNumero.trim(),
       titulo: form.titulo.trim(),
       contenido: form.contenido.trim(),
     };
+
+    if (!datos.capitulo_numero) return;
 
     if (form.orden !== '') {
       datos.orden = Number(form.orden);
@@ -122,15 +129,16 @@ export default function ModalArticuloReglamento({
             <form onSubmit={enviar} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <label htmlFor="reg-cap-numero" className={labelClass}>N° de capítulo</label>
+                  <label htmlFor="reg-cap-numero" className={labelClass}>N° de capítulo (entero)</label>
                   <input
                     id="reg-cap-numero"
-                    type="text"
+                    type="number"
+                    min={1}
+                    step={1}
                     required
-                    maxLength={20}
                     value={form.capituloNumero}
                     onChange={(evento) => cambiar('capituloNumero', evento.target.value)}
-                    placeholder="Ej. XXI"
+                    placeholder="Ej. 21"
                     className={inputClass}
                   />
                 </div>

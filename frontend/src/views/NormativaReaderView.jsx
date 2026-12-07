@@ -343,7 +343,7 @@ export default function NormativaReaderView({
                                                 const readId = `art-${chapterId}-${art.numero}`;
                                                 return (
                                                     <ArticleCard
-                                                        key={`${chapterId}-${art.numero}`}
+                                                        key={art.id ?? `${chapterId}-${idx}`}
                                                         article={art}
                                                         chapterRoman={art.capituloRomano || currentCapitulo.numero_romano}
                                                         chapterTitle={art.capituloTitulo || currentCapitulo.titulo}
