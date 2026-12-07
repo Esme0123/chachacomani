@@ -146,6 +146,7 @@ const ALIAS_PHP = {
   'tipos-aportes': 'tipos_aportes.php',
   tipos_aportes: 'tipos_aportes.php',
   'tipos_aportes.php': 'tipos_aportes.php',
+  reglamento: 'reglamento.php',
   votos: 'votar.php',
   votar: 'votar.php',
   'mis-votos': 'mis_votos.php',

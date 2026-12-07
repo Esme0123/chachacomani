@@ -99,6 +99,13 @@ const RUTAS_API = [
         'PUT' => 'tipos_aportes.php',
         'DELETE' => 'tipos_aportes.php',
     ],
+    // Reglamento Interno editable (lectura pública, escritura sólo Admin).
+    'reglamento'            => [
+        'GET' => 'reglamento.php',
+        'POST' => 'reglamento.php',
+        'PUT' => 'reglamento.php',
+        'DELETE' => 'reglamento.php',
+    ],
 
     // Votación de artículos
     'votos'                 => ['GET' => 'mis_votos.php', 'POST' => 'votar.php'],

@@ -128,13 +128,15 @@ const ANEXO_II = ANEXOS_DATA.find((anexo) => anexo?.tablas?.some((t) => t.id ===
  *   el Anexo I («Cobrar en Caja Chica»).
  */
 export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroInicial, onCobroConsumido }) {
-  const { logout, puede } = useAuth();
-  const puedeGastos = puede(PERMISO_GESTIONAR_CAJA_CHICA);
+  const { logout, puede, usuario } = useAuth();
+  const esAdmin = usuario?.rol === 'admin';
+  // El Administrador accede en modo auditoría: sólo consulta, no registra.
+  const puedeGastos = !esAdmin && puede(PERMISO_GESTIONAR_CAJA_CHICA);
   // Caja Chica sólo gestiona aportes del Anexo II (y sus egresos menores).
   // Las multas del Anexo I quedan reservadas al Tesorero y al Administrador.
-  const puedeMultas = puede(PERMISO_GESTIONAR_MULTAS);
-  const puedeAportes =
-    puede(PERMISO_GESTIONAR_MULTAS) || puede(PERMISO_GESTIONAR_CAJA_CHICA);
+  const puedeMultas = !esAdmin && puede(PERMISO_GESTIONAR_MULTAS);
+  const puedeAportes = !esAdmin
+    && (puede(PERMISO_GESTIONAR_MULTAS) || puede(PERMISO_GESTIONAR_CAJA_CHICA));
 
   const [mes, setMes] = useState(mesActual());
   const [datos, setDatos] = useState(null);
@@ -179,6 +181,7 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
   const [modalCobroAbierto, setModalCobroAbierto] = useState(false);
   const [estadoSeleccion, setEstadoSeleccion] = useState('pendiente');
   const [metodoPago, setMetodoPago] = useState('efectivo');
+  const [tipoCuenta, setTipoCuenta] = useState('');
   const [comprobante, setComprobante] = useState('');
   const [archivoComprobante, setArchivoComprobante] = useState(null);
   const [guardandoSeleccion, setGuardandoSeleccion] = useState(false);
@@ -384,6 +387,7 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
     setSeleccion(nueva);
     setEstadoSeleccion('pendiente');
     setMetodoPago('efectivo');
+    setTipoCuenta('');
     setComprobante('');
     setErrorSeleccion(null);
     setError(null);
@@ -467,6 +471,7 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
     setModalCobroAbierto(true);
     setEstadoSeleccion('pendiente');
     setMetodoPago('efectivo');
+    setTipoCuenta('');
     setComprobante('');
     setArchivoComprobante(null);
     setErrorSeleccion(null);
@@ -476,6 +481,10 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
     if (carrito.length === 0 || guardandoSeleccion) return;
     if (socioIds.length === 0) {
       setErrorSeleccion('Seleccione al menos un socio antes de continuar.');
+      return;
+    }
+    if (estadoSeleccion === 'inmediato' && metodoPago === 'transferencia' && !tipoCuenta) {
+      setErrorSeleccion('Seleccione el tipo de cuenta para la transferencia bancaria.');
       return;
     }
 
@@ -494,8 +503,13 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
       } else {
         const referencia = [
           metodoPago === 'qr'
-            ? 'Método de pago: Transferencia / QR'
+            ? 'Método de pago: Pago por QR'
+            : metodoPago === 'transferencia'
+            ? 'Método de pago: Transferencia Bancaria'
             : 'Método de pago: Efectivo',
+          metodoPago === 'transferencia' && tipoCuenta
+            ? `Tipo de cuenta: ${tipoCuenta === 'ahorro' ? 'Caja de Ahorro' : 'Cuenta Corriente'}`
+            : '',
           comprobante.trim() ? `Comprobante: ${comprobante.trim()}` : '',
           'Módulo: Caja Chica',
         ].filter(Boolean).join(' · ');
@@ -509,6 +523,7 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
             ? cobrosService.conceptoCobroGrupal(carrito, socioElegido?.nombre || '')
             : '',
           metodoPago,
+          tipoCuenta: metodoPago === 'transferencia' ? tipoCuenta : undefined,
           nroComprobante: comprobante.trim(),
           archivo: archivoComprobante,
         });
@@ -522,6 +537,7 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
       setComprobante('');
       setArchivoComprobante(null);
       setMetodoPago('efectivo');
+      setTipoCuenta('');
     } catch (err) {
       setErrorSeleccion(err?.message || 'No se pudo registrar la deuda o el cobro.');
     } finally {
@@ -583,6 +599,7 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
     setModalCobroAbierto(true);
     setEstadoSeleccion('inmediato');
     setMetodoPago('efectivo');
+    setTipoCuenta('');
     setComprobante('');
     setArchivoComprobante(null);
     setErrorSeleccion(null);
@@ -757,6 +774,15 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
             <p role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
               {exito}
             </p>
+          )}
+
+          {esAdmin && (
+            <div
+              role="status"
+              className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-3 font-mono text-[11px] text-sky-700 dark:text-sky-300"
+            >
+              Modo Auditoría (Solo Lectura) — El Administrador no registra ni elimina movimientos financieros
+            </div>
           )}
 
           {/* Formulario de registro */}
@@ -1463,6 +1489,7 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
               sociosSeleccionados={sociosSeleccionados}
               estadoSeleccion={estadoSeleccion}
               metodoPago={metodoPago}
+              tipoCuenta={tipoCuenta}
               comprobante={comprobante}
               archivoComprobante={archivoComprobante}
               guardando={guardandoSeleccion}
@@ -1470,6 +1497,7 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
               onClose={() => setModalCobroAbierto(false)}
               onEstadoChange={setEstadoSeleccion}
               onMetodoPagoChange={setMetodoPago}
+              onTipoCuentaChange={setTipoCuenta}
               onComprobanteChange={setComprobante}
               onArchivoChange={setArchivoComprobante}
               onConfirmar={confirmarLote}
@@ -1478,7 +1506,7 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
           )}
 
           {/* Bandeja de pagos reportados y emisión de deudas */}
-          {carritoDisponible && (
+          {(carritoDisponible || esAdmin) && (
             <GestionDeudas refresco={deudasVersion} onDeudaAprobada={() => cargar(mes)} />
           )}
 

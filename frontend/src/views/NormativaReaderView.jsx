@@ -35,7 +35,14 @@ import SelectionTooltip from '../components/SelectionTooltip';
  *     strings: { ...todas las cadenas visibles del documento }
  *   }
  */
-export default function NormativaReaderView({ documento, onVolver, onCobrarMulta }) {
+export default function NormativaReaderView({
+    documento,
+    onVolver,
+    onCobrarMulta,
+    onNuevoArticulo,
+    onEditarArticulo,
+    onEliminarArticulo,
+}) {
     const {
         tipo,
         tema,
@@ -265,6 +272,16 @@ export default function NormativaReaderView({ documento, onVolver, onCobrarMulta
                     <main className="flex-1 min-w-0 py-8">
                         {selectedTab === 'capitulos' || !tieneAnexos ? (
                             <div className="space-y-6">
+                                {onNuevoArticulo && (
+                                    <div className="flex justify-end">
+                                        <button
+                                            onClick={() => onNuevoArticulo(currentCapitulo)}
+                                            className="inline-flex items-center gap-2 rounded-xl border border-teal-500/40 bg-teal-500/10 px-4 py-2 text-xs font-bold text-teal-700 transition-colors hover:bg-teal-500/20 dark:text-teal-300"
+                                        >
+                                            + Nuevo artículo
+                                        </button>
+                                    </div>
+                                )}
                                 {!searchTerm ? (
                                     <motion.div
                                         key={currentCapitulo.id}
@@ -337,6 +354,8 @@ export default function NormativaReaderView({ documento, onVolver, onCobrarMulta
                                                         readId={readId}
                                                         isReading={tts.currentlyReadingId === readId}
                                                         onListenArticle={listenArticle}
+                                                        onEditar={onEditarArticulo}
+                                                        onEliminar={onEliminarArticulo}
                                                         tema={tema}
                                                     />
                                                 );

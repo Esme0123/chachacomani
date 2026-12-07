@@ -34,6 +34,7 @@ if (!in_array($metodo, ['GET', 'POST'], true)) {
 
 const CLAVE_QR_URL = 'qr_cobro_url';
 const CLAVE_QR_DATOS = 'qr_datos_cuenta';
+const CLAVE_QR_TIPO_CUENTA = 'qr_tipo_cuenta';
 const TAMANO_MAXIMO_QR = 4 * 1024 * 1024; // 4 MB
 
 /** Devuelve el valor de una clave de `configuraciones`, o null si no existe. */
@@ -53,7 +54,13 @@ function leerConfiguracionQr(string $clave): ?string
 /** Datos bancarios por defecto cuando aún no se configuró nada. */
 function datosCuentaVacios(): array
 {
-    return ['banco' => '', 'numeroCuenta' => '', 'titular' => '', 'telefono' => ''];
+    return [
+        'banco' => '',
+        'numeroCuenta' => '',
+        'titular' => '',
+        'telefono' => '',
+        'tipoCuenta' => '',
+    ];
 }
 
 /** Convierte el JSON almacenado en un arreglo de datos bancarios. */
@@ -70,18 +77,28 @@ function datosCuentaDesdeTexto(?string $texto): array
         $datos['numeroCuenta'] = (string) ($json['numeroCuenta'] ?? ($json['numero_cuenta'] ?? ''));
         $datos['titular'] = (string) ($json['titular'] ?? '');
         $datos['telefono'] = (string) ($json['telefono'] ?? '');
+        $datos['tipoCuenta'] = (string) ($json['tipoCuenta'] ?? ($json['tipo_cuenta'] ?? ''));
     }
     return $datos;
+}
+
+/** Valida y normaliza el tipo de cuenta bancaria ('ahorro'|'corriente'). */
+function tipoCuentaValido(string $tipo): string
+{
+    $tipo = strtolower(trim($tipo));
+    return in_array($tipo, ['ahorro', 'corriente'], true) ? $tipo : '';
 }
 
 /** Respuesta pública con el estado actual de la configuración. */
 function configuracionQrPublica(): array
 {
     $url = leerConfiguracionQr(CLAVE_QR_URL);
+    $datos = datosCuentaDesdeTexto(leerConfiguracionQr(CLAVE_QR_DATOS));
+    $datos['tipoCuenta'] = tipoCuentaValido((string) (leerConfiguracionQr(CLAVE_QR_TIPO_CUENTA) ?? ''));
     return [
         'ok' => true,
         'qrCobroUrl' => ($url !== null && trim($url) !== '') ? $url : null,
-        'datosCuenta' => datosCuentaDesdeTexto(leerConfiguracionQr(CLAVE_QR_DATOS)),
+        'datosCuenta' => $datos,
     ];
 }
 
@@ -204,7 +221,9 @@ $tieneDatosCuenta = array_key_exists('banco', $body)
     || array_key_exists('numero_cuenta', $body)
     || array_key_exists('numeroCuenta', $body)
     || array_key_exists('titular', $body)
-    || array_key_exists('telefono', $body);
+    || array_key_exists('telefono', $body)
+    || array_key_exists('tipo_cuenta', $body)
+    || array_key_exists('tipoCuenta', $body);
 
 $archivo = $_FILES['qr'] ?? ($_FILES['imagen'] ?? ($_FILES['archivo'] ?? null));
 if (is_array($archivo) && ($archivo['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
@@ -215,6 +234,10 @@ if (!is_array($archivo) && !$tieneDatosCuenta) {
 }
 
 $datosActuales = datosCuentaDesdeTexto(leerConfiguracionQr(CLAVE_QR_DATOS));
+$tipoCuentaActual = tipoCuentaValido((string) (leerConfiguracionQr(CLAVE_QR_TIPO_CUENTA) ?? ''));
+$tipoCuenta = $tieneDatosCuenta
+    ? tipoCuentaValido((string) ($body['tipo_cuenta'] ?? ($body['tipoCuenta'] ?? $tipoCuentaActual)))
+    : $tipoCuentaActual;
 $datosCuenta = [
     'banco' => $tieneDatosCuenta
         ? textoLimpio($body['banco'] ?? $datosActuales['banco'], 60)
@@ -247,6 +270,9 @@ $pdo = db();
 try {
     $pdo->beginTransaction();
     guardarConfiguracionQr(CLAVE_QR_DATOS, $jsonDatos, (int) $admin['id']);
+    if ($tieneDatosCuenta) {
+        guardarConfiguracionQr(CLAVE_QR_TIPO_CUENTA, $tipoCuenta, (int) $admin['id']);
+    }
     if ($urlQr !== null) {
         guardarConfiguracionQr(CLAVE_QR_URL, $urlQr, (int) $admin['id']);
     }

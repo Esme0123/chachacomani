@@ -8,7 +8,7 @@ import Footer from '../components/Footer.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { PERMISO_GESTIONAR_DRM } from '../services/permisosService.js'
 import { useConfiguracionQr } from '../hooks/useConfiguracionQr.js'
-import { actualizarConfiguracionQr } from '../services/configuracionQrService.js'
+import { actualizarConfiguracionQr, TIPOS_CUENTA } from '../services/configuracionQrService.js'
 
 const FORMATOS_QR = ['image/jpeg', 'image/png', 'image/webp']
 const TAMANO_MAXIMO_QR = 4 * 1024 * 1024
@@ -18,6 +18,7 @@ const FORM_VACIO = {
   numeroCuenta: '',
   titular: '',
   telefono: '',
+  tipoCuenta: '',
 }
 
 /**
@@ -44,6 +45,7 @@ export default function ConfiguracionQrView({ dark, onNavigate, onToggleTheme })
       numeroCuenta: configuracion?.datosCuenta?.numeroCuenta || '',
       titular: configuracion?.datosCuenta?.titular || '',
       telefono: configuracion?.datosCuenta?.telefono || '',
+      tipoCuenta: configuracion?.datosCuenta?.tipoCuenta || '',
     })
   }, [configuracion])
 
@@ -254,6 +256,20 @@ export default function ConfiguracionQrView({ dark, onNavigate, onToggleTheme })
                       placeholder="Ej. 70000000"
                       className={inputClass}
                     />
+                  </div>
+                  <div>
+                    <label htmlFor="qr-tipo-cuenta" className={labelClass}>Tipo de Cuenta</label>
+                    <select
+                      id="qr-tipo-cuenta"
+                      value={form.tipoCuenta}
+                      onChange={(e) => setForm((f) => ({ ...f, tipoCuenta: e.target.value }))}
+                      className={inputClass}
+                    >
+                      <option value="">Seleccione…</option>
+                      {TIPOS_CUENTA.map((tipo) => (
+                        <option key={tipo.id} value={tipo.id}>{tipo.etiqueta}</option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </div>

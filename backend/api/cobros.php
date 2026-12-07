@@ -137,6 +137,11 @@ function componerConceptoCobro(array $items, string $socio): string
 
 $usuario = exigirUsuario();
 
+// El Administrador solo puede auditar; no registra cobros financieros.
+if ($usuario['rol'] === ROL_ADMIN) {
+    jsonError('Modo Auditoría (Solo Lectura): el Administrador no registra cobros ni movimientos financieros.', 403);
+}
+
 // Soporta tanto JSON crudo como multipart/form-data (cuando se adjunta foto de comprobante)
 if (stripos($_SERVER['CONTENT_TYPE'] ?? '', 'multipart/form-data') !== false || !empty($_FILES)) {
     $body = $_POST;
@@ -156,6 +161,10 @@ $observaciones = textoLimpio($body['observaciones'] ?? '', 2000);
 $conceptoCliente = textoLimpio($body['concepto_cobro'] ?? '', 255);
 $itemsCrudos  = $body['items'] ?? null;
 $metodoPago   = strtolower(trim((string) ($body['metodo_pago'] ?? '')));
+$tipoCuenta   = strtolower(trim((string) ($body['tipo_cuenta'] ?? ($body['tipoCuenta'] ?? ''))));
+if (!in_array($tipoCuenta, ['ahorro', 'corriente'], true)) {
+    $tipoCuenta = '';
+}
 $nroComprobante = textoLimpio($body['nro_comprobante'] ?? '', 100);
 
 // Subida de imagen/PDF de comprobante
@@ -307,18 +316,21 @@ if ($hayMultas && $hayAportes) {
 $fechaMovimiento = $fechaCobro !== '' ? $fechaCobro : date('Y-m-d');
 $fechaPago = $fechaCobro !== '' ? $fechaCobro . ' 00:00:00' : date('Y-m-d H:i:s');
 $tieneSaldos = tablaTieneColumna('deudas_multas', 'monto_pagado');
+$tieneTipoCuenta = tablaTieneColumna('deudas_multas', 'tipo_cuenta');
+$colTipoCuenta = $tieneTipoCuenta ? ', `tipo_cuenta`' : '';
+$valTipoCuenta = $tieneTipoCuenta ? ', :tipo_cuenta' : '';
 $sqlInsertDeuda = $tieneSaldos
     ? 'INSERT INTO `deudas_multas`
-        (`socio_id`, `concepto`, `monto`, `monto_pagado`, `saldo_pendiente`, `tipo`, `estado`, `metodo_pago`,
+        (`socio_id`, `concepto`, `monto`, `monto_pagado`, `saldo_pendiente`, `tipo`, `estado`, `metodo_pago`' . $colTipoCuenta . ',
          `nro_comprobante`, `comprobante_url`, `registrado_por`, `fecha_emision`, `fecha_pago`)
       VALUES
-        (:socio_id, :concepto, :monto, :monto, 0.00, :tipo, \'cancelado\', :metodo,
+        (:socio_id, :concepto, :monto, :monto, 0.00, :tipo, \'cancelado\', :metodo' . $valTipoCuenta . ',
          :nro, :comprobante_url, :registrado_por, :fecha_emision, :fecha_pago)'
     : 'INSERT INTO `deudas_multas`
-        (`socio_id`, `concepto`, `monto`, `tipo`, `estado`, `metodo_pago`,
+        (`socio_id`, `concepto`, `monto`, `tipo`, `estado`, `metodo_pago`' . $colTipoCuenta . ',
          `nro_comprobante`, `comprobante_url`, `registrado_por`, `fecha_emision`, `fecha_pago`)
       VALUES
-        (:socio_id, :concepto, :monto, :tipo, \'cancelado\', :metodo,
+        (:socio_id, :concepto, :monto, :tipo, \'cancelado\', :metodo' . $valTipoCuenta . ',
          :nro, :comprobante_url, :registrado_por, :fecha_emision, :fecha_pago)';
 
 $pdo = db();
@@ -357,7 +369,7 @@ try {
 
         // 1. Deuda cancelada que respalda el cobro inmediato. Así el movimiento
         //    aparece también en «Todas las deudas» y permite editar el comprobante.
-        $insertarDeuda->execute([
+        $paramsDeuda = [
             ':socio_id' => $socioId,
             ':concepto' => $concepto,
             ':monto' => $total,
@@ -368,7 +380,11 @@ try {
             ':registrado_por' => (int) $usuario['id'],
             ':fecha_emision' => $fechaPago,
             ':fecha_pago' => $fechaPago,
-        ]);
+        ];
+        if ($tieneTipoCuenta) {
+            $paramsDeuda[':tipo_cuenta'] = $tipoCuenta !== '' ? $tipoCuenta : null;
+        }
+        $insertarDeuda->execute($paramsDeuda);
         $deudaId = (int) $pdo->lastInsertId();
 
         $detalle = [

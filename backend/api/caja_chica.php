@@ -145,7 +145,8 @@ if ($metodo === 'GET') {
             'saldoPeriodo' => round($ingresos - $egresos, 2),
             'saldoAcumulado' => round((float) $saldo, 2),
         ],
-        'puedeRegistrar' => rolTienePermiso($usuario['rol'], PERMISO_GESTIONAR_CAJA_CHICA),
+        'puedeRegistrar' => $usuario['rol'] !== ROL_ADMIN
+            && rolTienePermiso($usuario['rol'], PERMISO_GESTIONAR_CAJA_CHICA),
     ]);
 }
 
@@ -154,6 +155,11 @@ if ($metodo === 'GET') {
 /* -------------------------------------------------------------------------- */
 
 $usuario = exigirPermiso(PERMISO_GESTIONAR_CAJA_CHICA);
+
+// El Administrador solo puede auditar; no registra movimientos financieros.
+if ($usuario['rol'] === ROL_ADMIN) {
+    jsonError('Modo Auditoría (Solo Lectura): el Administrador no registra ni elimina movimientos financieros.', 403);
+}
 
 $body = leerBodyJson();
 

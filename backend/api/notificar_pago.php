@@ -42,6 +42,10 @@ $datos = $esMultipart ? $_POST : leerBodyJson();
 
 $deudaId = (int) ($datos['deuda_id'] ?? ($datos['id'] ?? 0));
 $metodoPago = strtolower(trim((string) ($datos['metodo_pago'] ?? '')));
+$tipoCuenta = strtolower(trim((string) ($datos['tipo_cuenta'] ?? ($datos['tipoCuenta'] ?? ''))));
+if (!in_array($tipoCuenta, ['ahorro', 'corriente'], true)) {
+    $tipoCuenta = '';
+}
 $nroComprobante = textoLimpio($datos['nro_comprobante'] ?? '', 100);
 
 if ($deudaId <= 0) {
@@ -109,12 +113,17 @@ try {
     $pdo->beginTransaction();
 
     if (tablaTieneColumna('abonos_deudas', 'id')) {
-        $pdo->prepare(
-            'INSERT INTO `abonos_deudas`
+        $tieneTipoAbono = tablaTieneColumna('abonos_deudas', 'tipo_cuenta');
+        $sqlAbono = $tieneTipoAbono
+            ? 'INSERT INTO `abonos_deudas`
+                (`deuda_id`, `monto`, `metodo_pago`, `tipo_cuenta`, `nro_comprobante`, `comprobante_url`, `observaciones`, `registrado_por`)
+             VALUES
+                (:deuda_id, :monto, :metodo, :tipo_cuenta, :nro, :url, :obs, :reg)'
+            : 'INSERT INTO `abonos_deudas`
                 (`deuda_id`, `monto`, `metodo_pago`, `nro_comprobante`, `comprobante_url`, `observaciones`, `registrado_por`)
              VALUES
-                (:deuda_id, :monto, :metodo, :nro, :url, :obs, :reg)'
-        )->execute([
+                (:deuda_id, :monto, :metodo, :nro, :url, :obs, :reg)';
+        $paramsAbono = [
             ':deuda_id' => $deudaId,
             ':monto' => $montoAbono,
             ':metodo' => $metodoPago,
@@ -122,13 +131,31 @@ try {
             ':url' => $comprobanteUrl,
             ':obs' => 'Abono reportado por el socio.',
             ':reg' => (int) $usuario['id'],
-        ]);
+        ];
+        if ($tieneTipoAbono) {
+            $paramsAbono[':tipo_cuenta'] = $tipoCuenta !== '' ? $tipoCuenta : null;
+        }
+        $pdo->prepare($sqlAbono)->execute($paramsAbono);
     }
 
     $nuevoPagado = round($montoYaPagado + $montoAbono, 2);
     $nuevoSaldo = max(0.0, round($montoTotal - $nuevoPagado, 2));
 
+    $tieneTipoDeuda = tablaTieneColumna('deudas_multas', 'tipo_cuenta');
+    $setTipo = $tieneTipoDeuda ? ',
+                    `tipo_cuenta` = COALESCE(:tipo_cuenta, `tipo_cuenta`)' : '';
     if (tablaTieneColumna('deudas_multas', 'monto_pagado')) {
+        $paramsDeuda = [
+            ':pagado' => $nuevoPagado,
+            ':saldo' => $nuevoSaldo,
+            ':metodo' => $metodoPago,
+            ':nro' => $nroComprobante !== '' ? $nroComprobante : null,
+            ':comprobante_url' => $comprobanteUrl,
+            ':id' => $deudaId,
+        ];
+        if ($tieneTipoDeuda) {
+            $paramsDeuda[':tipo_cuenta'] = $tipoCuenta !== '' ? $tipoCuenta : null;
+        }
         $pdo->prepare(
             'UPDATE `deudas_multas`
                 SET `estado` = \'en_revision\',
@@ -136,30 +163,27 @@ try {
                     `saldo_pendiente` = :saldo,
                     `metodo_pago` = :metodo,
                     `nro_comprobante` = :nro,
-                    `comprobante_url` = COALESCE(:comprobante_url, `comprobante_url`)
+                    `comprobante_url` = COALESCE(:comprobante_url, `comprobante_url`)' . $setTipo . '
               WHERE `id` = :id'
-        )->execute([
-            ':pagado' => $nuevoPagado,
-            ':saldo' => $nuevoSaldo,
+        )->execute($paramsDeuda);
+    } else {
+        $paramsDeuda = [
             ':metodo' => $metodoPago,
             ':nro' => $nroComprobante !== '' ? $nroComprobante : null,
             ':comprobante_url' => $comprobanteUrl,
             ':id' => $deudaId,
-        ]);
-    } else {
+        ];
+        if ($tieneTipoDeuda) {
+            $paramsDeuda[':tipo_cuenta'] = $tipoCuenta !== '' ? $tipoCuenta : null;
+        }
         $pdo->prepare(
             'UPDATE `deudas_multas`
                 SET `estado` = \'en_revision\',
                     `metodo_pago` = :metodo,
                     `nro_comprobante` = :nro,
-                    `comprobante_url` = COALESCE(:comprobante_url, `comprobante_url`)
+                    `comprobante_url` = COALESCE(:comprobante_url, `comprobante_url`)' . $setTipo . '
               WHERE `id` = :id'
-        )->execute([
-            ':metodo' => $metodoPago,
-            ':nro' => $nroComprobante !== '' ? $nroComprobante : null,
-            ':comprobante_url' => $comprobanteUrl,
-            ':id' => $deudaId,
-        ]);
+        )->execute($paramsDeuda);
     }
 
     $detalleComprobante = $nroComprobante !== ''

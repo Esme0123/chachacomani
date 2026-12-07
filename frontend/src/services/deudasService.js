@@ -38,8 +38,8 @@ export const ETIQUETA_TIPO_DEUDA = {
 
 export const METODOS_PAGO = [
   { id: 'efectivo', etiqueta: 'Efectivo' },
-  { id: 'qr', etiqueta: 'Transferencia / QR' },
-  { id: 'transferencia', etiqueta: 'Transferencia bancaria' },
+  { id: 'qr', etiqueta: 'Pago por QR' },
+  { id: 'transferencia', etiqueta: 'Transferencia Bancaria' },
 ];
 
 /**
@@ -115,7 +115,8 @@ export async function emitirLoteDeudas(datos) {
 /**
  * Registra un abono o pago parcial a una deuda.
  * @param {{deudaId:number, montoAbono:number, metodoPago?:string,
- *          nroComprobante?:string, observaciones?:string, archivo?:File|null}} datos
+ *          tipoCuenta?:string, nroComprobante?:string, observaciones?:string,
+ *          archivo?:File|null}} datos
  */
 export async function registrarAbono(datos) {
   if (datos.archivo) {
@@ -124,6 +125,7 @@ export async function registrarAbono(datos) {
     formData.append('deuda_id', String(datos.deudaId));
     formData.append('monto_abono', String(datos.montoAbono));
     formData.append('metodo_pago', datos.metodoPago || 'efectivo');
+    if (datos.tipoCuenta) formData.append('tipo_cuenta', datos.tipoCuenta);
     if (datos.nroComprobante) formData.append('nro_comprobante', datos.nroComprobante);
     if (datos.observaciones) formData.append('observaciones', datos.observaciones);
     formData.append('comprobante', datos.archivo);
@@ -137,6 +139,7 @@ export async function registrarAbono(datos) {
       deuda_id: datos.deudaId,
       monto_abono: datos.montoAbono,
       metodo_pago: datos.metodoPago || 'efectivo',
+      tipo_cuenta: datos.tipoCuenta || undefined,
       nro_comprobante: datos.nroComprobante || undefined,
       observaciones: datos.observaciones || undefined,
     },
@@ -159,7 +162,8 @@ export async function cambiarEstadoDeuda(id, estado) {
  * Actualiza el comprobante o el método de pago de una deuda sin cambiar su
  * estado ni duplicar el ingreso en Caja Chica.
  * @param {number} id
- * @param {{nroComprobante?:string, metodoPago?:string, archivo?:File|null}} datos
+ * @param {{nroComprobante?:string, metodoPago?:string, tipoCuenta?:string,
+ *          archivo?:File|null}} datos
  */
 export async function actualizarComprobanteDeuda(id, datos) {
   if (datos.archivo) {
@@ -167,6 +171,7 @@ export async function actualizarComprobanteDeuda(id, datos) {
     formData.append('id', String(id));
     if (datos.nroComprobante !== undefined) formData.append('nro_comprobante', datos.nroComprobante);
     if (datos.metodoPago !== undefined) formData.append('metodo_pago', datos.metodoPago);
+    if (datos.tipoCuenta !== undefined) formData.append('tipo_cuenta', datos.tipoCuenta);
     formData.append('comprobante', datos.archivo);
     return peticion('deudas', { metodo: 'POST', formData });
   }
@@ -177,19 +182,23 @@ export async function actualizarComprobanteDeuda(id, datos) {
       id,
       nro_comprobante: datos.nroComprobante ?? undefined,
       metodo_pago: datos.metodoPago ?? undefined,
+      tipo_cuenta: datos.tipoCuenta ?? undefined,
     },
   });
 }
 
 /**
  * Reporta el pago de una deuda con comprobante opcional.
- * @param {{deudaId:number, metodoPago:string, nroComprobante?:string,
- *          montoAbono?:number, archivo?:File|null}} datos
+ * @param {{deudaId:number, metodoPago:string, tipoCuenta?:string,
+ *          nroComprobante?:string, montoAbono?:number, archivo?:File|null}} datos
  */
 export async function reportarPago(datos) {
   const formData = new FormData();
   formData.append('deuda_id', String(datos.deudaId));
   formData.append('metodo_pago', datos.metodoPago);
+  if (datos.tipoCuenta) {
+    formData.append('tipo_cuenta', datos.tipoCuenta);
+  }
   if (datos.montoAbono) {
     formData.append('monto_abono', String(datos.montoAbono));
   }

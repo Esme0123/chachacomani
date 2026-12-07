@@ -2,12 +2,14 @@ import { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   AlertTriangle, CheckCircle2, Clock3, FileUp, Receipt, X, ExternalLink, Eye, ChevronDown, ChevronUp,
+  Copy, Check,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import * as deudasService from '../services/deudasService.js'
 import { useRefrescoEstadisticas } from '../hooks/useRefrescoEstadisticas.js'
 import qrCobro from '../assets/qr-cobro.svg'
 import { useConfiguracionQr } from '../hooks/useConfiguracionQr.js'
+import { TIPOS_CUENTA } from '../services/configuracionQrService.js'
 
 const ESTADO_DEUDA = {
   pendiente: {
@@ -496,14 +498,37 @@ function ModalReporte({ deuda, onCerrar, onEnviar }) {
 
   const [montoAbono, setMontoAbono] = useState(String(saldoPendiente))
   const [metodoPago, setMetodoPago] = useState('qr')
+  const [tipoCuenta, setTipoCuenta] = useState('')
   const [nroComprobante, setNroComprobante] = useState('')
   const [archivo, setArchivo] = useState(null)
   const [vistaPrevia, setVistaPrevia] = useState(null)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState(null)
+  const [copiado, setCopiado] = useState(false)
   const { configuracion } = useConfiguracionQr()
   const qrImagen = configuracion.qrCobroUrl || qrCobro
   const datosCuenta = configuracion.datosCuenta || {}
+
+  const copiarNumeroCuenta = async () => {
+    const numero = datosCuenta.numeroCuenta || ''
+    if (!numero) return
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(numero)
+      } else {
+        const area = document.createElement('textarea')
+        area.value = numero
+        document.body.appendChild(area)
+        area.select()
+        document.execCommand('copy')
+        document.body.removeChild(area)
+      }
+      setCopiado(true)
+      setTimeout(() => setCopiado(false), 1800)
+    } catch {
+      setError('No se pudo copiar el número de cuenta. Cópielo manualmente.')
+    }
+  }
 
   const manejarArchivo = (e) => {
     const file = e.target.files?.[0]
@@ -528,12 +553,17 @@ function ModalReporte({ deuda, onCerrar, onEnviar }) {
       setError('Indique un monto a abonar mayor a 0.')
       return
     }
+    if (metodoPago === 'transferencia' && !tipoCuenta) {
+      setError('Seleccione el tipo de cuenta (Caja de Ahorro o Cuenta Corriente) para la transferencia.')
+      return
+    }
 
     setEnviando(true)
     try {
       await onEnviar({
         deudaId: deuda.id,
         metodoPago,
+        tipoCuenta: metodoPago === 'transferencia' ? tipoCuenta : undefined,
         montoAbono: abonoNum,
         nroComprobante: nroComprobante.trim() || undefined,
         archivo,
@@ -636,8 +666,8 @@ function ModalReporte({ deuda, onCerrar, onEnviar }) {
             </select>
           </div>
 
-          {/* Tarjeta de QR con marco blanco fijo estático */}
-          {(metodoPago === 'qr' || metodoPago === 'transferencia') && (
+          {/* Pago por QR: sólo la imagen en un marco blanco fijo */}
+          {metodoPago === 'qr' && (
             <div className="rounded-2xl border border-amber-400/40 bg-white dark:bg-slate-800/80 p-3.5 flex flex-col items-center gap-2">
               <div className="w-full flex justify-center py-1">
                 <img
@@ -646,37 +676,54 @@ function ModalReporte({ deuda, onCerrar, onEnviar }) {
                   className="bg-white p-2.5 rounded-2xl shadow-md border border-slate-200 w-48 h-48 mx-auto object-contain"
                 />
               </div>
-              <p className="font-mono text-[10px] text-center text-slate-600 dark:text-slate-300">
-                Escanee el QR o realice la transferencia bancaria y adjunte la foto de su comprobante a continuación.
-              </p>
-              {(datosCuenta.banco || datosCuenta.numeroCuenta || datosCuenta.titular) && (
-                <div className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left dark:border-slate-700 dark:bg-slate-900/60">
-                  {datosCuenta.banco && (
-                    <p className="font-mono text-[10px] text-slate-700 dark:text-slate-200">
-                      <span className="text-slate-500 dark:text-slate-400">Banco: </span>
-                      {datosCuenta.banco}
-                    </p>
-                  )}
-                  {datosCuenta.numeroCuenta && (
-                    <p className="font-mono text-[10px] text-slate-700 dark:text-slate-200">
-                      <span className="text-slate-500 dark:text-slate-400">Cuenta: </span>
-                      {datosCuenta.numeroCuenta}
-                    </p>
-                  )}
-                  {datosCuenta.titular && (
-                    <p className="font-mono text-[10px] text-slate-700 dark:text-slate-200">
-                      <span className="text-slate-500 dark:text-slate-400">Titular: </span>
-                      {datosCuenta.titular}
-                    </p>
-                  )}
-                  {datosCuenta.telefono && (
-                    <p className="font-mono text-[10px] text-slate-700 dark:text-slate-200">
-                      <span className="text-slate-500 dark:text-slate-400">Teléfono: </span>
-                      {datosCuenta.telefono}
-                    </p>
-                  )}
+            </div>
+          )}
+
+          {/* Transferencia Bancaria: datos de la cuenta + tipo de cuenta obligatorio */}
+          {metodoPago === 'transferencia' && (
+            <div className="rounded-2xl border border-amber-400/40 bg-white dark:bg-slate-800/80 p-4 space-y-3">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-left dark:border-slate-700 dark:bg-slate-900/60 space-y-1.5">
+                <p className="font-mono text-[10px] text-slate-700 dark:text-slate-200">
+                  <span className="text-slate-500 dark:text-slate-400">Banco: </span>
+                  {datosCuenta.banco || 'No configurado'}
+                </p>
+                <p className="font-mono text-[10px] text-slate-700 dark:text-slate-200">
+                  <span className="text-slate-500 dark:text-slate-400">Titular: </span>
+                  {datosCuenta.titular || 'No configurado'}
+                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-mono text-[10px] text-slate-700 dark:text-slate-200 min-w-0 break-all">
+                    <span className="text-slate-500 dark:text-slate-400">Número de Cuenta: </span>
+                    {datosCuenta.numeroCuenta || 'No configurado'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={copiarNumeroCuenta}
+                    disabled={!datosCuenta.numeroCuenta}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1 font-mono text-[10px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50"
+                  >
+                    {copiado ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    {copiado ? 'Copiado' : 'Copiar número'}
+                  </button>
                 </div>
-              )}
+              </div>
+              <div>
+                <label htmlFor="tipo-cuenta" className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block mb-1">
+                  TIPO DE CUENTA *
+                </label>
+                <select
+                  id="tipo-cuenta"
+                  value={tipoCuenta}
+                  onChange={(e) => setTipoCuenta(e.target.value)}
+                  required
+                  className="w-full rounded-xl px-3 py-2.5 font-mono text-sm text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-[#48B3AF]"
+                >
+                  <option value="">Seleccione…</option>
+                  {TIPOS_CUENTA.map((tipo) => (
+                    <option key={tipo.id} value={tipo.id}>{tipo.etiqueta}</option>
+                  ))}
+                </select>
+              </div>
             </div>
           )}
 

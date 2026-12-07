@@ -184,6 +184,7 @@ function ejecutarMigracion(array $argumentos): array
         'notificaciones',
         'configuraciones',
         'tipos_aportes',
+        'reglamento_articulos',
     ];
     foreach ($tablas as $tabla) {
         if (tablaExiste($pdo, $tabla)) {
@@ -225,6 +226,54 @@ function ejecutarMigracion(array $argumentos): array
         );
     } catch (Throwable $e) {
         $log('No se pudo sembrar el catálogo de aportes: ' . $e->getMessage(), 'error');
+    }
+
+    // 1.c Semilla del Reglamento Interno (sólo si la tabla está vacía).
+    //     El JSON se genera desde frontend/src/data/reglamentoData.js y se
+    //     conserva como fuente de verdad de la carga inicial.
+    try {
+        $totalReglamento = (int) $pdo->query('SELECT COUNT(*) FROM `reglamento_articulos`')->fetchColumn();
+        $rutaSemillaReglamento = __DIR__ . '/data/reglamento_seed.json';
+
+        if ($totalReglamento > 0) {
+            $log('El Reglamento Interno ya tenía ' . $totalReglamento . ' artículo(s) (se conserva).');
+        } elseif (!is_file($rutaSemillaReglamento)) {
+            $log('No se encontró data/reglamento_seed.json; el Reglamento queda vacío.', 'error');
+        } else {
+            $jsonReglamento = json_decode((string) file_get_contents($rutaSemillaReglamento), true);
+            if (!is_array($jsonReglamento)) {
+                throw new RuntimeException('El archivo de semilla del Reglamento no es un JSON válido.');
+            }
+
+            $insertarReglamento = $pdo->prepare(
+                'INSERT INTO `reglamento_articulos`
+                    (`capitulo_numero`, `capitulo_titulo`, `articulo_numero`, `titulo`, `contenido`, `orden`)
+                 VALUES
+                    (:capitulo_numero, :capitulo_titulo, :articulo_numero, :titulo, :contenido, :orden)'
+            );
+
+            $pdo->beginTransaction();
+            $insertadosReglamento = 0;
+            foreach ($jsonReglamento as $fila) {
+                $insertarReglamento->execute([
+                    ':capitulo_numero' => (string) ($fila['capitulo_numero'] ?? ''),
+                    ':capitulo_titulo' => (string) ($fila['capitulo_titulo'] ?? ''),
+                    ':articulo_numero' => (string) ($fila['articulo_numero'] ?? ''),
+                    ':titulo' => (string) ($fila['titulo'] ?? ''),
+                    ':contenido' => (string) ($fila['contenido'] ?? ''),
+                    ':orden' => (int) ($fila['orden'] ?? $insertadosReglamento),
+                ]);
+                $insertadosReglamento++;
+            }
+            $pdo->commit();
+
+            $log('Reglamento Interno sembrado: ' . $insertadosReglamento . ' artículo(s).', 'ok');
+        }
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        $log('No se pudo sembrar el Reglamento Interno: ' . $e->getMessage(), 'error');
     }
 
     // 2. Usuarios: baja lógica (`activo`) y rol OSI --------------------
@@ -434,6 +483,29 @@ function ejecutarMigracion(array $argumentos): array
             $pdo,
             'ALTER TABLE `deudas_multas` ADD COLUMN `saldo_pendiente` DECIMAL(10, 2) NOT NULL DEFAULT 0.00 AFTER `monto_pagado`',
             'agregar la columna `saldo_pendiente` a `deudas_multas`',
+            $log
+        );
+    }
+
+    // 4.g Tipo de cuenta bancaria usada en pagos por transferencia.
+    if (columnaExiste($pdo, 'deudas_multas', 'tipo_cuenta')) {
+        $log('Columna `deudas_multas`.`tipo_cuenta` ya existe.');
+    } else {
+        $dll(
+            $pdo,
+            "ALTER TABLE `deudas_multas` ADD COLUMN `tipo_cuenta` ENUM('ahorro', 'corriente') NULL AFTER `metodo_pago`",
+            'agregar la columna `tipo_cuenta` a `deudas_multas`',
+            $log
+        );
+    }
+
+    if (columnaExiste($pdo, 'abonos_deudas', 'tipo_cuenta')) {
+        $log('Columna `abonos_deudas`.`tipo_cuenta` ya existe.');
+    } else {
+        $dll(
+            $pdo,
+            "ALTER TABLE `abonos_deudas` ADD COLUMN `tipo_cuenta` ENUM('ahorro', 'corriente') NULL AFTER `metodo_pago`",
+            'agregar la columna `tipo_cuenta` a `abonos_deudas`',
             $log
         );
     }

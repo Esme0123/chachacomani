@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import * as deudasService from '../services/deudasService.js'
+import { TIPOS_CUENTA } from '../services/configuracionQrService.js'
 import { useRefrescoEstadisticas } from '../hooks/useRefrescoEstadisticas.js'
 
 const ESTADO_MULTA = {
@@ -278,6 +279,7 @@ export default function RevisarMultas() {
 
 function ModalReportarPagoMulta({ deuda, onCerrar, onEnviar }) {
   const [metodoPago, setMetodoPago] = useState(deuda.metodoPago || 'efectivo')
+  const [tipoCuenta, setTipoCuenta] = useState(deuda.tipoCuenta || '')
   const [nroComprobante, setNroComprobante] = useState(deuda.nroComprobante || '')
   const [archivo, setArchivo] = useState(null)
   const [enviando, setEnviando] = useState(false)
@@ -292,6 +294,10 @@ function ModalReportarPagoMulta({ deuda, onCerrar, onEnviar }) {
       setError('Seleccione el método de pago.')
       return
     }
+    if (metodoPago === 'transferencia' && !tipoCuenta) {
+      setError('Seleccione el tipo de cuenta de la transferencia.')
+      return
+    }
     if (archivo && archivo.size > 5 * 1024 * 1024) {
       setError('El comprobante no debe superar los 5 MB.')
       return
@@ -302,6 +308,7 @@ function ModalReportarPagoMulta({ deuda, onCerrar, onEnviar }) {
       await onEnviar({
         deudaId: deuda.id,
         metodoPago,
+        tipoCuenta: metodoPago === 'transferencia' ? tipoCuenta : undefined,
         nroComprobante: nroComprobante.trim() || undefined,
         archivo: archivo || undefined,
       })
@@ -355,11 +362,30 @@ function ModalReportarPagoMulta({ deuda, onCerrar, onEnviar }) {
               onChange={(e) => setMetodoPago(e.target.value)}
               className="w-full rounded-xl border bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono text-sm text-slate-900 dark:text-white border-slate-300 dark:border-slate-700"
             >
-              <option value="efectivo">Efectivo en Tesorería</option>
-              <option value="qr">Transferencia / QR</option>
-              <option value="transferencia">Transferencia bancaria</option>
+              <option value="efectivo">Efectivo</option>
+              <option value="qr">Pago por QR</option>
+              <option value="transferencia">Transferencia Bancaria</option>
             </select>
           </div>
+
+          {metodoPago === 'transferencia' && (
+            <div>
+              <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                Tipo de cuenta
+              </label>
+              <select
+                value={tipoCuenta}
+                onChange={(e) => setTipoCuenta(e.target.value)}
+                required
+                className="w-full rounded-xl border bg-slate-50 dark:bg-slate-800 px-3 py-2 font-mono text-sm text-slate-900 dark:text-white border-slate-300 dark:border-slate-700"
+              >
+                <option value="">Seleccione…</option>
+                {TIPOS_CUENTA.map((tipo) => (
+                  <option key={tipo.id} value={tipo.id}>{tipo.etiqueta}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">

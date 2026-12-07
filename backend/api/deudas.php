@@ -87,6 +87,13 @@ function montoDeudaTexto(float $monto): string
     return number_format($monto, 2, '.', '');
 }
 
+/** Normaliza el tipo de cuenta bancaria ('ahorro'|'corriente') o null. */
+function normalizarTipoCuentaDeuda($valor): ?string
+{
+    $tipo = strtolower(trim((string) $valor));
+    return in_array($tipo, ['ahorro', 'corriente'], true) ? $tipo : null;
+}
+
 /** Proyecta una fila de `deudas_multas` al JSON del frontend. */
 function deudaPublica(array $fila): array
 {
@@ -110,6 +117,7 @@ function deudaPublica(array $fila): array
         'tipo' => (string) $fila['tipo'],
         'estado' => (string) $fila['estado'],
         'metodoPago' => $fila['metodo_pago'] ?? null,
+        'tipoCuenta' => $fila['tipo_cuenta'] ?? null,
         'nroComprobante' => $fila['nro_comprobante'] ?? null,
         'comprobanteUrl' => $fila['comprobante_url'] ?? null,
         'registradoPor' => isset($fila['registrado_por']) ? (int) $fila['registrado_por'] : null,
@@ -298,6 +306,7 @@ if ($metodo === 'GET') {
                     'deudaId' => (int) $ab['deuda_id'],
                     'monto' => (float) $ab['monto'],
                     'metodoPago' => (string) ($ab['metodo_pago'] ?? 'efectivo'),
+                    'tipoCuenta' => $ab['tipo_cuenta'] ?? null,
                     'nroComprobante' => $ab['nro_comprobante'] ?? null,
                     'comprobanteUrl' => $ab['comprobante_url'] ?? null,
                     'observaciones' => (string) ($ab['observaciones'] ?? ''),
@@ -347,6 +356,11 @@ if ($metodo === 'GET') {
 if ($metodo === 'POST') {
     $usuario = exigirUsuario();
 
+    // El Administrador solo puede auditar; no emite deudas ni registra abonos.
+    if ($usuario['rol'] === ROL_ADMIN) {
+        jsonError('Modo Auditoría (Solo Lectura): el Administrador no registra deudas ni abonos.', 403);
+    }
+
     // Soporte para multipart/form-data y application/json
     if (stripos($_SERVER['CONTENT_TYPE'] ?? '', 'multipart/form-data') !== false || !empty($_FILES)) {
         $body = $_POST;
@@ -369,6 +383,7 @@ if ($metodo === 'POST') {
         $deudaId = (int) ($body['deuda_id'] ?? ($body['id'] ?? 0));
         $montoAbono = (float) str_replace(',', '.', (string) ($body['monto_abono'] ?? ($body['monto'] ?? 0)));
         $metodoPago = strtolower(trim((string) ($body['metodo_pago'] ?? 'efectivo')));
+        $tipoCuenta = normalizarTipoCuentaDeuda($body['tipo_cuenta'] ?? ($body['tipoCuenta'] ?? ''));
         $nroComprobante = textoLimpio($body['nro_comprobante'] ?? '', 100);
         $observaciones = textoLimpio($body['observaciones'] ?? '', 2000);
 
@@ -420,12 +435,17 @@ if ($metodo === 'POST') {
             $pdo->beginTransaction();
 
             if (tablaTieneColumna('abonos_deudas', 'id')) {
-                $pdo->prepare(
-                    'INSERT INTO `abonos_deudas`
+                $tieneTipoAbono = tablaTieneColumna('abonos_deudas', 'tipo_cuenta');
+                $sqlAbono = $tieneTipoAbono
+                    ? 'INSERT INTO `abonos_deudas`
+                        (`deuda_id`, `monto`, `metodo_pago`, `tipo_cuenta`, `nro_comprobante`, `comprobante_url`, `observaciones`, `registrado_por`)
+                       VALUES
+                        (:deuda_id, :monto, :metodo, :tipo_cuenta, :nro, :url, :obs, :reg)'
+                    : 'INSERT INTO `abonos_deudas`
                         (`deuda_id`, `monto`, `metodo_pago`, `nro_comprobante`, `comprobante_url`, `observaciones`, `registrado_por`)
-                     VALUES
-                        (:deuda_id, :monto, :metodo, :nro, :url, :obs, :reg)'
-                )->execute([
+                       VALUES
+                        (:deuda_id, :monto, :metodo, :nro, :url, :obs, :reg)';
+                $paramsAbono = [
                     ':deuda_id' => $deudaId,
                     ':monto' => $montoAbono,
                     ':metodo' => $metodoPago,
@@ -433,10 +453,31 @@ if ($metodo === 'POST') {
                     ':url' => $comprobanteUrl,
                     ':obs' => $observaciones !== '' ? $observaciones : null,
                     ':reg' => (int) $usuario['id'],
-                ]);
+                ];
+                if ($tieneTipoAbono) {
+                    $paramsAbono[':tipo_cuenta'] = $tipoCuenta;
+                }
+                $pdo->prepare($sqlAbono)->execute($paramsAbono);
             }
 
+            $tieneTipoDeuda = tablaTieneColumna('deudas_multas', 'tipo_cuenta');
+            $setTipo = $tieneTipoDeuda
+                ? ',
+                            `tipo_cuenta` = COALESCE(:tipo_cuenta, `tipo_cuenta`)'
+                : '';
             if (tablaTieneColumna('deudas_multas', 'monto_pagado')) {
+                $paramsDeuda = [
+                    ':pagado' => $nuevoPagado,
+                    ':saldo' => $nuevoSaldo,
+                    ':estado' => $nuevoEstado,
+                    ':metodo' => $metodoPago,
+                    ':nro' => $nroComprobante !== '' ? $nroComprobante : null,
+                    ':url' => $comprobanteUrl,
+                    ':id' => $deudaId,
+                ];
+                if ($tieneTipoDeuda) {
+                    $paramsDeuda[':tipo_cuenta'] = $tipoCuenta;
+                }
                 $pdo->prepare(
                     'UPDATE `deudas_multas`
                         SET `monto_pagado` = :pagado,
@@ -445,33 +486,29 @@ if ($metodo === 'POST') {
                             `fecha_pago` = IF(:estado = \'cancelado\', COALESCE(`fecha_pago`, NOW()), `fecha_pago`),
                             `metodo_pago` = COALESCE(:metodo, `metodo_pago`),
                             `nro_comprobante` = COALESCE(:nro, `nro_comprobante`),
-                            `comprobante_url` = COALESCE(:url, `comprobante_url`)
+                            `comprobante_url` = COALESCE(:url, `comprobante_url`)' . $setTipo . '
                       WHERE `id` = :id'
-                )->execute([
-                    ':pagado' => $nuevoPagado,
-                    ':saldo' => $nuevoSaldo,
+                )->execute($paramsDeuda);
+            } else {
+                $paramsDeuda = [
                     ':estado' => $nuevoEstado,
                     ':metodo' => $metodoPago,
                     ':nro' => $nroComprobante !== '' ? $nroComprobante : null,
                     ':url' => $comprobanteUrl,
                     ':id' => $deudaId,
-                ]);
-            } else {
+                ];
+                if ($tieneTipoDeuda) {
+                    $paramsDeuda[':tipo_cuenta'] = $tipoCuenta;
+                }
                 $pdo->prepare(
                     'UPDATE `deudas_multas`
                         SET `estado` = :estado,
                             `fecha_pago` = IF(:estado = \'cancelado\', COALESCE(`fecha_pago`, NOW()), `fecha_pago`),
                             `metodo_pago` = COALESCE(:metodo, `metodo_pago`),
                             `nro_comprobante` = COALESCE(:nro, `nro_comprobante`),
-                            `comprobante_url` = COALESCE(:url, `comprobante_url`)
+                            `comprobante_url` = COALESCE(:url, `comprobante_url`)' . $setTipo . '
                       WHERE `id` = :id'
-                )->execute([
-                    ':estado' => $nuevoEstado,
-                    ':metodo' => $metodoPago,
-                    ':nro' => $nroComprobante !== '' ? $nroComprobante : null,
-                    ':url' => $comprobanteUrl,
-                    ':id' => $deudaId,
-                ]);
+                )->execute($paramsDeuda);
             }
 
             // Asentar ingreso en caja si lo cobró el personal del tipo correcto
@@ -786,6 +823,9 @@ if ($metodo === 'POST') {
 /* -------------------------------------------------------------------------- */
 
 $usuario = exigirUsuario();
+if ($usuario['rol'] === ROL_ADMIN) {
+    jsonError('Modo Auditoría (Solo Lectura): el Administrador no aprueba ni edita deudas.', 403);
+}
 if (!usuarioGestionaDeudas($usuario)) {
     jsonError('Su rol (' . nombreRol($usuario['rol']) . ') no puede actualizar deudas.', 403);
 }
@@ -802,8 +842,12 @@ $tieneEstado = array_key_exists('estado', $body);
 $estado = strtolower(trim((string) ($body['estado'] ?? '')));
 $tieneComprobante = array_key_exists('nro_comprobante', $body);
 $tieneMetodo = array_key_exists('metodo_pago', $body);
+$tieneTipoCuenta = array_key_exists('tipo_cuenta', $body) || array_key_exists('tipoCuenta', $body);
 $nroComprobante = $tieneComprobante ? textoLimpio($body['nro_comprobante'] ?? '', 100) : '';
 $metodoPago = $tieneMetodo ? strtolower(trim((string) ($body['metodo_pago'] ?? ''))) : '';
+$tipoCuentaEdit = $tieneTipoCuenta
+    ? normalizarTipoCuentaDeuda($body['tipo_cuenta'] ?? ($body['tipoCuenta'] ?? ''))
+    : null;
 
 // Subida de imagen/PDF de comprobante
 $comprobanteUrl = null;
@@ -816,7 +860,7 @@ if (isset($_FILES['comprobante']) && is_array($_FILES['comprobante'])) {
 if ($deudaId <= 0) {
     jsonError('Debe indicar el `id` de la deuda.', 400);
 }
-if (!$tieneEstado && !$tieneComprobante && !$tieneMetodo && $comprobanteUrl === null) {
+if (!$tieneEstado && !$tieneComprobante && !$tieneMetodo && !$tieneTipoCuenta && $comprobanteUrl === null) {
     jsonError('Indique el estado o los datos del comprobante a actualizar.', 400);
 }
 if ($tieneEstado && !in_array($estado, ESTADOS_DEUDA, true)) {
@@ -855,6 +899,10 @@ try {
     if ($tieneMetodo) {
         $sets[] = '`metodo_pago` = :metodo';
         $valores[':metodo'] = $metodoPago !== '' ? $metodoPago : null;
+    }
+    if ($tieneTipoCuenta && tablaTieneColumna('deudas_multas', 'tipo_cuenta')) {
+        $sets[] = '`tipo_cuenta` = :tipo_cuenta';
+        $valores[':tipo_cuenta'] = $tipoCuentaEdit;
     }
     if ($comprobanteUrl !== null) {
         $sets[] = '`comprobante_url` = :url';

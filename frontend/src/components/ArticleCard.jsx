@@ -1,6 +1,6 @@
 import React, { forwardRef } from 'react';
 import { motion } from 'framer-motion';
-import { Scale, BookMarked, Volume2 } from 'lucide-react';
+import { Scale, BookMarked, Volume2, Pencil, Trash2 } from 'lucide-react';
 import { temaReglamento } from '../theme/lecturaTemas';
 
 const ArticleCard = forwardRef(function ArticleCard({
@@ -14,6 +14,8 @@ const ArticleCard = forwardRef(function ArticleCard({
   readId,
   isReading,
   onListenArticle,
+  onEditar,
+  onEliminar,
   tema = temaReglamento
 }, ref) {
   // Función para resaltar coincidencias de búsqueda
@@ -95,6 +97,26 @@ const ArticleCard = forwardRef(function ArticleCard({
             <Volume2 className="w-3.5 h-3.5" />
             Escuchar Artículo
           </button>
+          {onEditar && (
+            <button
+              onClick={() => onEditar(article)}
+              className="flex items-center gap-1.5 rounded-lg border border-teal-500/40 bg-teal-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-teal-700 transition-colors hover:bg-teal-500/20 dark:text-teal-300"
+              title="Editar este artículo"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Editar
+            </button>
+          )}
+          {onEliminar && (
+            <button
+              onClick={() => onEliminar(article)}
+              className="flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-500/20 dark:text-rose-300"
+              title="Eliminar este artículo"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Eliminar
+            </button>
+          )}
           <div className="flex items-center gap-2 text-xs text-ink-muted dark:text-slate-400 bg-cream-100 dark:bg-navy-800/80 px-2.5 py-1 rounded-lg border border-sand-300/60 dark:border-navy-700">
             <Scale className={`w-3.5 h-3.5 ${tema.capBadgeIcono}`} />
             <span className="font-mono">Cap. {chapterRoman}</span>

@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Save, Receipt, AlertTriangle, Upload, Eye, FileText, CheckCircle2 } from 'lucide-react'
+import { X, Save, Receipt, AlertTriangle, Upload, Eye, FileText, CheckCircle2, Copy, Check } from 'lucide-react'
 import qrCobro from '../assets/qr-cobro.svg'
 import { useConfiguracionQr } from '../hooks/useConfiguracionQr.js'
+import { TIPOS_CUENTA } from '../services/configuracionQrService.js'
 
 function formatearMonto(monto) {
   const numero = Number(monto)
@@ -21,6 +22,7 @@ export default function ModalCobroMulta({
   sociosSeleccionados = [],
   estadoSeleccion = 'pendiente',
   metodoPago = 'efectivo',
+  tipoCuenta = '',
   comprobante = '',
   archivoComprobante = null,
   guardando = false,
@@ -28,6 +30,7 @@ export default function ModalCobroMulta({
   onClose,
   onEstadoChange,
   onMetodoPagoChange,
+  onTipoCuentaChange,
   onComprobanteChange,
   onArchivoChange,
   onConfirmar,
@@ -50,9 +53,34 @@ export default function ModalCobroMulta({
   const cantidadSocios = Math.max(socios.length, 1)
   const totalGlobal = montoTotal * cantidadSocios
   const [vistaPreviaUrl, setVistaPreviaUrl] = useState(null)
+  const [copiado, setCopiado] = useState(false)
   const { configuracion } = useConfiguracionQr()
   const qrImagen = configuracion.qrCobroUrl || qrCobro
   const datosCuenta = configuracion.datosCuenta || {}
+  const faltaTipoCuenta = estadoSeleccion === 'inmediato'
+    && metodoPago === 'transferencia'
+    && !tipoCuenta
+
+  const copiarNumeroCuenta = async () => {
+    const numero = datosCuenta.numeroCuenta || ''
+    if (!numero) return
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(numero)
+      } else {
+        const area = document.createElement('textarea')
+        area.value = numero
+        document.body.appendChild(area)
+        area.select()
+        document.execCommand('copy')
+        document.body.removeChild(area)
+      }
+      setCopiado(true)
+      setTimeout(() => setCopiado(false), 1800)
+    } catch {
+      /* el usuario puede copiar manualmente */
+    }
+  }
 
   const manejarArchivo = (e) => {
     const file = e.target.files?.[0]
@@ -233,12 +261,12 @@ export default function ModalCobroMulta({
         {/* Sección de Pago Inmediato */}
         {estadoSeleccion === 'inmediato' && (
           <div className="mt-4 space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-50/50 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/5">
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <button
                 type="button"
                 onClick={() => onMetodoPagoChange('efectivo')}
                 aria-pressed={metodoPago === 'efectivo'}
-                className={`flex items-center justify-center gap-2 rounded-xl border-2 px-4 py-3 font-display text-sm font-bold transition-colors ${
+                className={`flex items-center justify-center gap-2 rounded-xl border-2 px-3 py-3 font-display text-sm font-bold transition-colors ${
                   metodoPago === 'efectivo'
                     ? 'border-emerald-500 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200'
                     : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-400/60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
@@ -250,17 +278,29 @@ export default function ModalCobroMulta({
                 type="button"
                 onClick={() => onMetodoPagoChange('qr')}
                 aria-pressed={metodoPago === 'qr'}
-                className={`flex items-center justify-center gap-2 rounded-xl border-2 px-4 py-3 font-display text-sm font-bold transition-colors ${
+                className={`flex items-center justify-center gap-2 rounded-xl border-2 px-3 py-3 font-display text-sm font-bold transition-colors ${
                   metodoPago === 'qr'
                     ? 'border-amber-400 bg-amber-400/15 text-amber-800 dark:text-amber-200'
                     : 'border-slate-200 bg-white text-slate-700 hover:border-amber-400/60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
                 }`}
               >
-                <span className="text-lg">📱</span> Transferencia / QR
+                <span className="text-lg">📱</span> Pago por QR
+              </button>
+              <button
+                type="button"
+                onClick={() => onMetodoPagoChange('transferencia')}
+                aria-pressed={metodoPago === 'transferencia'}
+                className={`flex items-center justify-center gap-2 rounded-xl border-2 px-3 py-3 font-display text-sm font-bold transition-colors ${
+                  metodoPago === 'transferencia'
+                    ? 'border-sky-500 bg-sky-500/15 text-sky-800 dark:text-sky-200'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-sky-400/60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                <span className="text-lg">🏦</span> Transferencia
               </button>
             </div>
 
-            {/* Vista Transferencia / QR con Marco Blanco Fijo Estático */}
+            {/* Pago por QR: sólo la imagen en marco blanco fijo */}
             {metodoPago === 'qr' && (
               <div className="flex flex-col items-center gap-3 rounded-2xl border border-amber-400/40 bg-white p-4 dark:border-slate-700 dark:bg-slate-800/80">
                 <div className="w-full flex justify-center py-1">
@@ -270,37 +310,61 @@ export default function ModalCobroMulta({
                     className="bg-white p-3 rounded-2xl shadow-md border border-slate-200 w-56 h-56 mx-auto object-contain"
                   />
                 </div>
-                <p className="text-center font-mono text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                  Escanee el código QR para realizar la transferencia bancaria y adjunte el comprobante o referencia.
-                </p>
-                {(datosCuenta.banco || datosCuenta.numeroCuenta || datosCuenta.titular) && (
-                  <div className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left dark:border-slate-700 dark:bg-slate-900/60">
-                    {datosCuenta.banco && (
-                      <p className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
-                        <span className="text-slate-500 dark:text-slate-400">Banco: </span>
-                        {datosCuenta.banco}
-                      </p>
-                    )}
-                    {datosCuenta.numeroCuenta && (
-                      <p className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
-                        <span className="text-slate-500 dark:text-slate-400">Cuenta: </span>
-                        {datosCuenta.numeroCuenta}
-                      </p>
-                    )}
-                    {datosCuenta.titular && (
-                      <p className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
-                        <span className="text-slate-500 dark:text-slate-400">Titular: </span>
-                        {datosCuenta.titular}
-                      </p>
-                    )}
-                    {datosCuenta.telefono && (
-                      <p className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
-                        <span className="text-slate-500 dark:text-slate-400">Teléfono: </span>
-                        {datosCuenta.telefono}
-                      </p>
-                    )}
+              </div>
+            )}
+
+            {/* Transferencia Bancaria: datos de la cuenta + tipo de cuenta obligatorio */}
+            {metodoPago === 'transferencia' && (
+              <div className="rounded-2xl border border-sky-400/40 bg-white p-4 dark:border-slate-700 dark:bg-slate-800/80 space-y-3">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-left dark:border-slate-700 dark:bg-slate-900/60 space-y-1.5">
+                  <p className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
+                    <span className="text-slate-500 dark:text-slate-400">Banco: </span>
+                    {datosCuenta.banco || 'No configurado'}
+                  </p>
+                  <p className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
+                    <span className="text-slate-500 dark:text-slate-400">Titular: </span>
+                    {datosCuenta.titular || 'No configurado'}
+                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono text-[11px] text-slate-700 dark:text-slate-200 min-w-0 break-all">
+                      <span className="text-slate-500 dark:text-slate-400">Número de Cuenta: </span>
+                      {datosCuenta.numeroCuenta || 'No configurado'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={copiarNumeroCuenta}
+                      disabled={!datosCuenta.numeroCuenta}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 px-2 py-1 font-mono text-[10px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50"
+                    >
+                      {copiado ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      {copiado ? 'Copiado' : 'Copiar número'}
+                    </button>
                   </div>
-                )}
+                </div>
+                <div>
+                  <label
+                    htmlFor="modal-cobro-tipo-cuenta"
+                    className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                  >
+                    Tipo de Cuenta *
+                  </label>
+                  <select
+                    id="modal-cobro-tipo-cuenta"
+                    value={tipoCuenta}
+                    onChange={(e) => onTipoCuentaChange?.(e.target.value)}
+                    className="w-full rounded-xl border bg-slate-50 px-3 py-2.5 font-mono text-sm text-slate-900 dark:text-white border-slate-300 dark:border-slate-700 focus:border-sky-400 focus:outline-none dark:bg-slate-800"
+                  >
+                    <option value="">Seleccione…</option>
+                    {TIPOS_CUENTA.map((tipo) => (
+                      <option key={tipo.id} value={tipo.id}>{tipo.etiqueta}</option>
+                    ))}
+                  </select>
+                  {faltaTipoCuenta && (
+                    <p className="mt-1 font-mono text-[10px] text-rose-600 dark:text-rose-400">
+                      Seleccione el tipo de cuenta para continuar con la transferencia.
+                    </p>
+                  )}
+                </div>
               </div>
             )}
 
@@ -323,7 +387,7 @@ export default function ModalCobroMulta({
                     type="text"
                     value={comprobante}
                     onChange={(e) => onComprobanteChange(e.target.value)}
-                    placeholder={metodoPago === 'qr' ? 'Ej. TRANS-987456321' : 'Ej. REC-00452'}
+                    placeholder={metodoPago === 'efectivo' ? 'Ej. REC-00452' : 'Ej. TRANS-987456321'}
                     className="w-full rounded-xl border bg-slate-50 dark:bg-slate-800 px-3 py-2.5 pl-9 font-mono text-sm text-slate-900 dark:text-white border-slate-300 dark:border-slate-700 placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
                   />
                 </div>
@@ -415,7 +479,7 @@ export default function ModalCobroMulta({
           <button
             type="button"
             onClick={onConfirmar}
-            disabled={guardando}
+            disabled={guardando || faltaTipoCuenta}
             className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 font-display text-sm font-bold text-white shadow-sm transition-colors disabled:opacity-50 ${
               estadoSeleccion === 'inmediato'
                 ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/20'

@@ -5,7 +5,9 @@ import {
   Save, X, Eye, Plus, Upload, ChevronDown, ChevronUp, FileText,
 } from 'lucide-react'
 import * as deudasService from '../services/deudasService.js'
+import { TIPOS_CUENTA } from '../services/configuracionQrService.js'
 import { useRefrescoEstadisticas } from '../hooks/useRefrescoEstadisticas.js'
+import { useAuth } from '../context/AuthContext.jsx'
 
 const ESTADO_DEUDA = {
   pendiente: {
@@ -51,6 +53,8 @@ function formatearMonto(monto) {
  * @param {{onDeudaAprobada?: Function, refresco?: number}} props
  */
 export default function GestionDeudas({ onDeudaAprobada, refresco = 0 }) {
+  const { usuario } = useAuth()
+  const esAdmin = usuario?.rol === 'admin'
   const [panel, setPanel] = useState('reportados')
   const [deudas, setDeudas] = useState([])
   const [totales, setTotales] = useState(null)
@@ -202,10 +206,21 @@ export default function GestionDeudas({ onDeudaAprobada, refresco = 0 }) {
             Bandeja de Deudas y Pagos
           </h2>
           <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-            Apruebe comprobantes, registre abonos o pagos parciales, y edite los comprobantes existentes.
+            {esAdmin
+              ? 'Modo Auditoría: consulte deudas, saldos y comprobantes sin registrar cambios.'
+              : 'Apruebe comprobantes, registre abonos o pagos parciales, y edite los comprobantes existentes.'}
           </p>
         </div>
       </div>
+
+      {esAdmin && (
+        <div
+          role="status"
+          className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-3 py-2 font-mono text-[11px] text-sky-700 dark:text-sky-300"
+        >
+          Modo Auditoría (Solo Lectura) — El Administrador no registra ni elimina movimientos financieros
+        </div>
+      )}
 
       {exito && (
         <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 flex items-start gap-2">
@@ -440,7 +455,7 @@ export default function GestionDeudas({ onDeudaAprobada, refresco = 0 }) {
                           </button>
                         </div>
                       </div>
-                    ) : (
+                    ) : esAdmin ? null : (
                       <div className="mt-2.5 flex items-center gap-3">
                         <button
                           type="button"
@@ -507,6 +522,7 @@ export default function GestionDeudas({ onDeudaAprobada, refresco = 0 }) {
                       </p>
                     )}
 
+                    {!esAdmin && (
                     <div className="flex flex-col items-end gap-1.5 pt-1">
                       {/* Botón Registrar Abono (si no está totalmente cancelada) */}
                       {deuda.estado !== 'cancelado' && (
@@ -541,6 +557,7 @@ export default function GestionDeudas({ onDeudaAprobada, refresco = 0 }) {
                         </button>
                       )}
                     </div>
+                    )}
                   </div>
                 </div>
               </article>
@@ -551,7 +568,7 @@ export default function GestionDeudas({ onDeudaAprobada, refresco = 0 }) {
 
       {/* Modal para Registrar Abono por Staff */}
       <AnimatePresence>
-        {deudaAbonar && (
+        {deudaAbonar && !esAdmin && (
           <ModalRegistrarAbonoStaff
             deuda={deudaAbonar}
             onCerrar={() => setDeudaAbonar(null)}
@@ -630,6 +647,7 @@ function ModalRegistrarAbonoStaff({ deuda, onCerrar, onGuardar }) {
 
   const [montoAbono, setMontoAbono] = useState(String(saldoPendiente))
   const [metodoPago, setMetodoPago] = useState('efectivo')
+  const [tipoCuenta, setTipoCuenta] = useState('')
   const [nroComprobante, setNroComprobante] = useState('')
   const [observaciones, setObservaciones] = useState('')
   const [archivo, setArchivo] = useState(null)
@@ -645,12 +663,18 @@ function ModalRegistrarAbonoStaff({ deuda, onCerrar, onGuardar }) {
       return
     }
 
+    if (metodoPago === 'transferencia' && !tipoCuenta) {
+      setError('Seleccione el tipo de cuenta de la transferencia.')
+      return
+    }
+
     setGuardando(true)
     try {
       await onGuardar({
         deudaId: deuda.id,
         montoAbono: val,
         metodoPago,
+        tipoCuenta: metodoPago === 'transferencia' ? tipoCuenta : undefined,
         nroComprobante: nroComprobante.trim() || undefined,
         observaciones: observaciones.trim() || undefined,
         archivo,
@@ -756,6 +780,25 @@ function ModalRegistrarAbonoStaff({ deuda, onCerrar, onGuardar }) {
               />
             </div>
           </div>
+
+          {metodoPago === 'transferencia' && (
+            <div>
+              <label className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block mb-1">
+                TIPO DE CUENTA *
+              </label>
+              <select
+                value={tipoCuenta}
+                onChange={(e) => setTipoCuenta(e.target.value)}
+                required
+                className="w-full rounded-xl px-3 py-2 font-mono text-sm text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700"
+              >
+                <option value="">Seleccione…</option>
+                {TIPOS_CUENTA.map((tipo) => (
+                  <option key={tipo.id} value={tipo.id}>{tipo.etiqueta}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 block mb-1">

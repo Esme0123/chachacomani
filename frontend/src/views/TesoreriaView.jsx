@@ -98,8 +98,10 @@ const ANEXO_II = ANEXOS_DATA.find((a) => a?.tablas?.some((t) => t.id === 'cuadro
  *  - Adaptabilidad total a Modo Oscuro (dark:)
  */
 export default function TesoreriaView({ dark, onNavigate, onToggleTheme }) {
-  const { logout, puede } = useAuth()
-  const puedeGestionar = puede(PERMISO_GESTIONAR_MULTAS)
+  const { logout, puede, usuario } = useAuth()
+  const esAdmin = usuario?.rol === 'admin'
+  // El Administrador accede en modo auditoría: sólo consulta, no registra.
+  const puedeGestionar = !esAdmin && puede(PERMISO_GESTIONAR_MULTAS)
 
   // Modos de catálogo: 'multas' | 'aportes' | 'gastos'
   const [modo, setModo] = useState('multas')
@@ -129,6 +131,7 @@ export default function TesoreriaView({ dark, onNavigate, onToggleTheme }) {
   // Modal de cobro compartido y comprobante
   const [estadoSeleccion, setEstadoSeleccion] = useState('pendiente')
   const [metodoPago, setMetodoPago] = useState('efectivo')
+  const [tipoCuenta, setTipoCuenta] = useState('')
   const [comprobante, setComprobante] = useState('')
   const [archivoComprobante, setArchivoComprobante] = useState(null)
   const [guardandoSeleccion, setGuardandoSeleccion] = useState(false)
@@ -369,6 +372,7 @@ export default function TesoreriaView({ dark, onNavigate, onToggleTheme }) {
     setModalCobroAbierto(true)
     setEstadoSeleccion('pendiente')
     setMetodoPago('efectivo')
+    setTipoCuenta('')
     setComprobante('')
     setArchivoComprobante(null)
     setErrorSeleccion(null)
@@ -379,6 +383,10 @@ export default function TesoreriaView({ dark, onNavigate, onToggleTheme }) {
     if (carrito.length === 0 || guardandoSeleccion) return
     if (socioIds.length === 0) {
       setErrorSeleccion('Seleccione al menos un socio antes de continuar.')
+      return
+    }
+    if (estadoSeleccion === 'inmediato' && metodoPago === 'transferencia' && !tipoCuenta) {
+      setErrorSeleccion('Seleccione el tipo de cuenta para la transferencia bancaria.')
       return
     }
 
@@ -396,7 +404,14 @@ export default function TesoreriaView({ dark, onNavigate, onToggleTheme }) {
         setExito(json?.mensaje || `Lote de ${carrito.length} deudas emitidas en estado pendiente.`)
       } else {
         const referencia = [
-          metodoPago === 'qr' ? 'Método de pago: Transferencia / QR' : 'Método de pago: Efectivo',
+          metodoPago === 'qr'
+            ? 'Método de pago: Pago por QR'
+            : metodoPago === 'transferencia'
+            ? 'Método de pago: Transferencia Bancaria'
+            : 'Método de pago: Efectivo',
+          metodoPago === 'transferencia' && tipoCuenta
+            ? `Tipo de cuenta: ${tipoCuenta === 'ahorro' ? 'Caja de Ahorro' : 'Cuenta Corriente'}`
+            : '',
           comprobante.trim() ? `Comprobante: ${comprobante.trim()}` : '',
           'Módulo: Tesorería',
         ].filter(Boolean).join(' · ')
@@ -410,6 +425,7 @@ export default function TesoreriaView({ dark, onNavigate, onToggleTheme }) {
             ? cobrosService.conceptoCobroGrupal(carrito, socioElegido?.nombre || '')
             : '',
           metodoPago,
+          tipoCuenta: metodoPago === 'transferencia' ? tipoCuenta : undefined,
           nroComprobante: comprobante.trim(),
           archivo: archivoComprobante,
         })
@@ -422,12 +438,13 @@ export default function TesoreriaView({ dark, onNavigate, onToggleTheme }) {
       setComprobante('')
       setArchivoComprobante(null)
       setMetodoPago('efectivo')
+      setTipoCuenta('')
     } catch (err) {
       setErrorSeleccion(err?.message || 'No se pudo procesar el registro del lote.')
     } finally {
       setGuardandoSeleccion(false)
     }
-  }, [carrito, guardandoSeleccion, socioIds, sociosSeleccionados, estadoSeleccion, metodoPago, comprobante, archivoComprobante, socioElegido])
+  }, [carrito, guardandoSeleccion, socioIds, sociosSeleccionados, estadoSeleccion, metodoPago, tipoCuenta, comprobante, archivoComprobante, socioElegido])
 
   // REGISTRAR GASTO LIBRE
   const registrarGasto = async (e) => {
@@ -524,6 +541,15 @@ export default function TesoreriaView({ dark, onNavigate, onToggleTheme }) {
             <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 flex items-start gap-2">
               <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
               <p className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">{exito}</p>
+            </div>
+          )}
+
+          {esAdmin && (
+            <div
+              role="status"
+              className="rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-3 font-mono text-[11px] text-sky-700 dark:text-sky-300"
+            >
+              Modo Auditoría (Solo Lectura) — El Administrador no registra ni elimina movimientos financieros
             </div>
           )}
 
@@ -1149,7 +1175,9 @@ export default function TesoreriaView({ dark, onNavigate, onToggleTheme }) {
             </motion.section>
           ) : (
             <p className="rounded-xl border border-amber-500/30 bg-amber-500/8 px-4 py-3 font-mono text-[11px] text-amber-600 dark:text-amber-400">
-              Su rol no cuenta con permisos para gestionar sanciones o aportes de Tesorería.
+              {esAdmin
+                ? 'Modo Auditoría (Solo Lectura): puede consultar saldos, deudas y movimientos del periodo, pero no registrar operaciones.'
+                : 'Su rol no cuenta con permisos para gestionar sanciones o aportes de Tesorería.'}
             </p>
           )}
 
@@ -1160,6 +1188,7 @@ export default function TesoreriaView({ dark, onNavigate, onToggleTheme }) {
             sociosSeleccionados={sociosSeleccionados}
             estadoSeleccion={estadoSeleccion}
             metodoPago={metodoPago}
+            tipoCuenta={tipoCuenta}
             comprobante={comprobante}
             archivoComprobante={archivoComprobante}
             guardando={guardandoSeleccion}
@@ -1167,6 +1196,7 @@ export default function TesoreriaView({ dark, onNavigate, onToggleTheme }) {
             onClose={() => setModalCobroAbierto(false)}
             onEstadoChange={setEstadoSeleccion}
             onMetodoPagoChange={setMetodoPago}
+            onTipoCuentaChange={setTipoCuenta}
             onComprobanteChange={setComprobante}
             onArchivoChange={setArchivoComprobante}
             onConfirmar={confirmarLote}
@@ -1174,7 +1204,7 @@ export default function TesoreriaView({ dark, onNavigate, onToggleTheme }) {
           />
 
           {/* Bandeja de Deudas y Pagos Reportados */}
-          {puedeGestionar && (
+          {(puedeGestionar || esAdmin) && (
             <GestionDeudas refresco={deudasVersion} />
           )}
         </main>

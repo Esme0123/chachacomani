@@ -135,6 +135,7 @@ CREATE TABLE IF NOT EXISTS `deudas_multas` (
   `tipo` ENUM('multa_anexo_1', 'aporte_anexo_2') NOT NULL DEFAULT 'multa_anexo_1',
   `estado` ENUM('pendiente', 'en_revision', 'cancelado') NOT NULL DEFAULT 'pendiente',
   `metodo_pago` ENUM('efectivo', 'qr', 'transferencia') NULL,
+  `tipo_cuenta` ENUM('ahorro', 'corriente') NULL,
   `nro_comprobante` VARCHAR(100) NULL,
   `comprobante_url` VARCHAR(255) NULL,
   `registrado_por` INT NULL,
@@ -161,6 +162,7 @@ CREATE TABLE IF NOT EXISTS `abonos_deudas` (
   `deuda_id` INT NOT NULL,
   `monto` DECIMAL(10, 2) NOT NULL,
   `metodo_pago` ENUM('efectivo', 'qr', 'transferencia') NOT NULL DEFAULT 'efectivo',
+  `tipo_cuenta` ENUM('ahorro', 'corriente') NULL,
   `nro_comprobante` VARCHAR(100) NULL,
   `comprobante_url` VARCHAR(255) NULL,
   `observaciones` TEXT NULL,
@@ -273,3 +275,23 @@ INSERT IGNORE INTO `tipos_aportes` (`concepto`, `descripcion`, `frecuencia`, `mo
   ('Aporte Ordinario', 'Aporte mensual ordinario del socio.', 'MENSUAL', 10.00, 1),
   ('Aporte Extraordinario', 'Aporte extraordinario aprobado por la Asamblea.', 'EXTRAORDINARIO', 100.00, 1),
   ('Fondo de Mantenimiento', 'Aporte mensual para el fondo de mantenimiento institucional.', 'MENSUAL', 100.00, 1);
+
+-- ------------------------------------------------------------
+-- 5. REGLAMENTO INTERNO EDITABLE
+-- ------------------------------------------------------------
+-- Cada fila es un artículo del Reglamento Interno. El rol `admin` puede
+-- crear, editar y eliminar artículos desde el lector; la semilla inicial se
+-- carga en `migrar.php` desde `backend/data/reglamento_seed.json`.
+CREATE TABLE IF NOT EXISTS `reglamento_articulos` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `capitulo_numero` VARCHAR(20) NOT NULL,
+  `capitulo_titulo` VARCHAR(255) NOT NULL,
+  `articulo_numero` VARCHAR(20) NOT NULL,
+  `titulo` VARCHAR(255) NOT NULL,
+  `contenido` TEXT NOT NULL,
+  `orden` INT NOT NULL DEFAULT 0,
+  `actualizado_en` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_reglamento_orden` (`orden`),
+  KEY `idx_reglamento_capitulo` (`capitulo_numero`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Artículos editables del Reglamento Interno';
