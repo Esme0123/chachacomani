@@ -10,7 +10,6 @@ import {
   Layers,
   Flame,
   Gem,
-  BarChart3,
   ShieldCheck,
   ShieldOff
 } from 'lucide-react';
@@ -24,8 +23,6 @@ export default function Sidebar({
   setSelectedTab,
   isMobileOpen,
   onCloseMobile,
-  onOpenAdmin,
-  puedeVerEstadisticas = false,
   drmEnabled,
   onToggleDRM,
   puedeGestionarDrm = false,
@@ -100,22 +97,6 @@ export default function Sidebar({
             </button>
           )}
         </div>
-
-        {/* Acceso al Dashboard de Estadísticas (visible en móvil).
-            `estadisticas:ver` es exclusivo del Administrador. */}
-        {puedeVerEstadisticas && (
-          <button
-            onClick={() => {
-              onOpenAdmin?.();
-              onCloseMobile();
-            }}
-            className={`mt-2 w-full inline-flex items-center justify-center gap-2 py-2 text-xs font-semibold rounded-xl border transition-colors ${tema.botonEstadisticas}`}
-            title="Dashboard de Administrador: estadísticas de evaluación de artículos"
-          >
-            <BarChart3 className="w-4 h-4" />
-            Ver Estadísticas
-          </button>
-        )}
 
         {/* Seguridad DRM (visible en móvil).
             Interruptor sólo para el Administrador; etiqueta para el resto. */}

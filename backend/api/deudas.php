@@ -13,8 +13,9 @@
  *
  *   GET  /api/deudas.php
  *        · Socio: devuelve SÓLO sus deudas.
- *        · Tesorero / Caja Chica / Admin: listado completo con filtros
- *          `estado`, `tipo` y `socio_id`, más el padrón de socios activos.
+ *        · Tesorero / Admin: listado completo con filtros `estado`, `tipo` y
+ *          `socio_id`, más el padrón de socios activos.
+ *        · Caja Chica: el listado se fuerza a aportes del Anexo II.
  *
  *   POST /api/deudas.php
  *        - accion='abonar': registra un abono/pago parcial a una deuda.
@@ -51,6 +52,23 @@ function usuarioGestionaDeudas(array $usuario): bool
 {
     return rolTienePermiso($usuario['rol'], PERMISO_GESTIONAR_MULTAS)
         || rolTienePermiso($usuario['rol'], PERMISO_GESTIONAR_CAJA_CHICA);
+}
+
+/**
+ * ¿El rol puede gestionar deudas del tipo indicado?
+ * Las multas del Anexo I son exclusivas de `multas:gestionar`; los aportes del
+ * Anexo II también los registra y aprueba el rol Caja Chica.
+ */
+function usuarioGestionaTipoDeuda(array $usuario, string $tipo): bool
+{
+    if ($tipo === 'multa_anexo_1') {
+        return rolTienePermiso($usuario['rol'], PERMISO_GESTIONAR_MULTAS);
+    }
+    if ($tipo === 'aporte_anexo_2') {
+        return rolTienePermiso($usuario['rol'], PERMISO_GESTIONAR_MULTAS)
+            || rolTienePermiso($usuario['rol'], PERMISO_GESTIONAR_CAJA_CHICA);
+    }
+    return false;
 }
 
 /** Valida una fecha `AAAA-MM-DD` real. */
@@ -126,6 +144,9 @@ if (!tablaTieneColumna('deudas_multas', 'id')) {
 if ($metodo === 'GET') {
     $usuario = exigirUsuario();
     $gestiona = usuarioGestionaDeudas($usuario);
+    // El rol Caja Chica sólo ve y gestiona aportes del Anexo II.
+    $soloAportes = rolTienePermiso($usuario['rol'], PERMISO_GESTIONAR_CAJA_CHICA)
+        && !rolTienePermiso($usuario['rol'], PERMISO_GESTIONAR_MULTAS);
     $soloPropias = entradaBooleana($_GET['propias'] ?? false) === true;
     $socioIdQuery = isset($_GET['socio_id']) ? (int) $_GET['socio_id'] : 0;
 
@@ -163,10 +184,16 @@ if ($metodo === 'GET') {
         'aporte_anexo_2' => 'aporte_anexo_2',
     ];
     $tipo = $aliasesTipo[$tipoRaw] ?? $tipoRaw;
-    if ($tipo !== '') {
-        if (!in_array($tipo, TIPOS_DEUDA, true)) {
-            jsonError('Tipo no válido. Use: ' . implode(', ', TIPOS_DEUDA) . '.', 400);
+    if ($tipo !== '' && !in_array($tipo, TIPOS_DEUDA, true)) {
+        jsonError('Tipo no válido. Use: ' . implode(', ', TIPOS_DEUDA) . '.', 400);
+    }
+    if ($gestiona && $soloAportes) {
+        if ($tipo === 'multa_anexo_1') {
+            jsonError('El rol Caja Chica sólo gestiona aportes del Anexo II.', 403);
         }
+        $tipo = 'aporte_anexo_2';
+    }
+    if ($tipo !== '') {
         $where[] = 'd.tipo = :tipo';
         $valores[':tipo'] = $tipo;
     }
@@ -363,9 +390,10 @@ if ($metodo === 'POST') {
         }
 
         $gestiona = usuarioGestionaDeudas($usuario);
+        $gestionaTipo = usuarioGestionaTipoDeuda($usuario, (string) $deuda['tipo']);
         $esDuenio = (int) $deuda['socio_id'] === (int) $usuario['id'];
-        if (!$gestiona && !$esDuenio) {
-            jsonError('No tiene autorización para abonar a esta deuda.', 403);
+        if (!$gestionaTipo && !$esDuenio) {
+            jsonError('Su rol no tiene autorización para abonar deudas de este tipo.', 403);
         }
 
         // Subida de imagen/PDF de comprobante
@@ -385,7 +413,7 @@ if ($metodo === 'POST') {
         $saldada = $nuevoSaldo <= 0.001;
 
         // Si paga el socio, pasa a en_revision a menos que el saldo sea 0
-        $nuevoEstado = $saldada ? 'cancelado' : ($gestiona ? $deuda['estado'] : 'en_revision');
+        $nuevoEstado = $saldada ? 'cancelado' : ($gestionaTipo ? $deuda['estado'] : 'en_revision');
 
         $pdo = db();
         try {
@@ -446,8 +474,8 @@ if ($metodo === 'POST') {
                 ]);
             }
 
-            // Asentar ingreso en caja si lo cobró el personal
-            if ($gestiona) {
+            // Asentar ingreso en caja si lo cobró el personal del tipo correcto
+            if ($gestionaTipo) {
                 $categoria = $deuda['tipo'] === 'aporte_anexo_2' ? CATEGORIA_CAJA_DEUDA_APORTE : CATEGORIA_CAJA_DEUDA_MULTA;
                 $conceptoMov = 'Abono de Bs. ' . montoDeudaTexto($montoAbono) . ' a deuda #' . $deudaId . ': ' . $deuda['concepto'] . ' - Socio: ' . $deuda['socio_nombre'];
                 $pdo->prepare(
@@ -519,6 +547,22 @@ if ($metodo === 'POST') {
         }
         if (empty($itemsCrudos)) {
             jsonError('El lote está vacío: agregue al menos una multa o un aporte.', 400);
+        }
+
+        // El rol Caja Chica no puede emitir multas del Anexo I, ni siquiera
+        // dentro de un lote mixto.
+        foreach ($itemsCrudos as $it) {
+            if (!is_array($it)) continue;
+            $tipoItem = strtolower(trim((string) ($it['tipo'] ?? 'multa')));
+            $tipoBdItem = in_array($tipoItem, ['aporte', 'aporte_anexo_2'], true)
+                ? 'aporte_anexo_2'
+                : 'multa_anexo_1';
+            if (!usuarioGestionaTipoDeuda($usuario, $tipoBdItem)) {
+                jsonError(
+                    'Su rol (' . nombreRol($usuario['rol']) . ') no puede emitir deudas del Anexo I.',
+                    403
+                );
+            }
         }
 
         $socios = cargarSociosPorIds($sociosSolicitados);
@@ -646,6 +690,12 @@ if ($metodo === 'POST') {
     }
     if (!in_array($tipo, TIPOS_DEUDA, true)) {
         jsonError('Tipo no válido. Use: ' . implode(', ', TIPOS_DEUDA) . '.', 400);
+    }
+    if (!usuarioGestionaTipoDeuda($usuario, $tipo)) {
+        jsonError(
+            'Su rol (' . nombreRol($usuario['rol']) . ') no puede emitir deudas del tipo «' . $tipo . '».',
+            403
+        );
     }
     if ($fechaEmision !== '' && !validarFechaDeuda($fechaEmision)) {
         jsonError('La fecha de emisión debe tener el formato AAAA-MM-DD.', 400);
@@ -782,6 +832,12 @@ $stmt->execute([':id' => $deudaId]);
 $actual = $stmt->fetch();
 if (!$actual) {
     jsonError('La deuda indicada no existe.', 404);
+}
+if (!usuarioGestionaTipoDeuda($usuario, (string) $actual['tipo'])) {
+    jsonError(
+        'Su rol (' . nombreRol($usuario['rol']) . ') no puede gestionar deudas de este tipo.',
+        403
+    );
 }
 
 $mismoEstado = $tieneEstado && $estado === $actual['estado'];

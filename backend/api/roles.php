@@ -15,11 +15,12 @@
  *   tesorero    Incluye TODOS los permisos de `lectura` y además la interfaz de
  *               contaduría y sanciones del Anexo I (Cuadro N.º 1 y Cuadro N.º 2)
  *               con el botón «Llenar Formulario / Registrar Multa».
- *   caja_chica  Incluye lectura y votos, más el panel de ingresos y egresos
- *               menores de caja chica.
+ *   caja_chica  Incluye lectura y votos, más el registro de aportes del Anexo II
+ *               y el panel de ingresos y egresos menores de caja chica.
  *   osi         Oficial de Seguridad / Gestión de Usuarios: administra cuentas
  *               de socios y altas masivas, sin acceso a la contabilidad.
- *   admin       Control total: usuarios, roles y DRM exclusivo.
+ *   admin       Control total: configuración del sistema, DRM exclusivo y
+ *               gestión de los tipos de aporte. NO gestiona cuentas de usuarios.
  * ============================================================================
  */
 declare(strict_types=1);
@@ -75,7 +76,6 @@ const PERMISOS_POR_ROL = [
         PERMISO_VER_ESTADISTICAS,
     ],
     ROL_ADMIN => [
-        PERMISO_GESTIONAR_USUARIOS,
         PERMISO_GESTIONAR_DRM,
         PERMISO_VER_ESTADISTICAS,
         PERMISO_GESTIONAR_MULTAS,    // el admin también imputa y cierra multas
@@ -117,9 +117,9 @@ const NOMBRES_ROL = [
 const DESCRIPCIONES_ROL = [
     ROL_LECTURA   => 'Lectura de toda la normativa, emisión de votos y consulta de sus propias multas.',
     ROL_TESORERO  => 'Todo lo del rol Lectura, más la gestión de contaduría y sanciones del Anexo I (Cuadro N.º 1 y N.º 2).',
-    ROL_CAJA_CHICA => 'Todo lo del rol Lectura, más el panel de ingresos y egresos menores de caja chica.',
+    ROL_CAJA_CHICA => 'Todo lo del rol Lectura, más el registro de aportes del Anexo II y el panel de ingresos y egresos menores de caja chica.',
     ROL_OSI       => 'Oficial de Seguridad: alta, edición, baja lógica y carga masiva de cuentas de socios.',
-    ROL_ADMIN     => 'Control total del sistema, gestión de usuarios y roles, y control exclusivo del DRM.',
+    ROL_ADMIN     => 'Control total del sistema, catálogo de tipos de aporte y control exclusivo del DRM. La gestión de usuarios corresponde al rol OSI.',
 ];
 
 /* -------------------------------------------------------------------------- */

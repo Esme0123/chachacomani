@@ -62,7 +62,6 @@ const PERMISOS_POR_ROL = {
     PERMISO_VER_ESTADISTICAS,
   ],
   [ROL_ADMIN]: [
-    PERMISO_GESTIONAR_USUARIOS,
     PERMISO_GESTIONAR_DRM,
     PERMISO_VER_ESTADISTICAS,
     PERMISO_GESTIONAR_MULTAS,
@@ -87,11 +86,11 @@ export const DESCRIPCIONES_ROL = {
   [ROL_TESORERO]:
     'Todo lo del rol Lectura, más la gestión de contaduría y sanciones del Anexo I (Cuadro N.º 1 y N.º 2).',
   [ROL_CAJA_CHICA]:
-    'Todo lo del rol Lectura, más el panel de ingresos y egresos menores de caja chica.',
+    'Todo lo del rol Lectura, más el registro de aportes del Anexo II y el panel de ingresos y egresos menores de caja chica.',
   [ROL_OSI]:
     'Oficial de Seguridad: alta, edición, baja lógica y carga masiva de cuentas de socios.',
   [ROL_ADMIN]:
-    'Control total del sistema, gestión de usuarios y roles, y control exclusivo del DRM.',
+    'Control total del sistema, catálogo de tipos de aporte y control exclusivo del DRM. La gestión de usuarios corresponde al rol OSI.',
 };
 
 /* -------------------------------------------------------------------------- */

@@ -17,6 +17,7 @@
  *      GET  /api/notificaciones  ->  api/notificaciones.php
  *      POST /api/notificar-pago  ->  api/notificar_pago.php
  *      GET  /api/caja-chica      ->  api/caja_chica.php
+ *      GET  /api/tipos-aportes   ->  api/tipos_aportes.php
  *      GET  /api/votos           ->  api/mis_votos.php
  *      GET  /api/estadisticas    ->  api/estadisticas.php
  *      POST /api/votos           ->  api/votar.php
@@ -85,6 +86,19 @@ const RUTAS_API = [
     'configuracion-qr'      => ['GET' => 'configuracion_qr.php', 'POST' => 'configuracion_qr.php'],
     'configuracion_qr'      => ['GET' => 'configuracion_qr.php', 'POST' => 'configuracion_qr.php'],
     'configuraciones'       => ['GET' => 'configuraciones.php', 'POST' => 'configuraciones.php'],
+    // Catálogo editable de aportes del Anexo II (escritura sólo Administrador).
+    'tipos-aportes'         => [
+        'GET' => 'tipos_aportes.php',
+        'POST' => 'tipos_aportes.php',
+        'PUT' => 'tipos_aportes.php',
+        'DELETE' => 'tipos_aportes.php',
+    ],
+    'tipos_aportes'         => [
+        'GET' => 'tipos_aportes.php',
+        'POST' => 'tipos_aportes.php',
+        'PUT' => 'tipos_aportes.php',
+        'DELETE' => 'tipos_aportes.php',
+    ],
 
     // Votación de artículos
     'votos'                 => ['GET' => 'mis_votos.php', 'POST' => 'votar.php'],

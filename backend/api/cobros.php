@@ -17,12 +17,11 @@
  *
  *  Permisos POR ÍTEM
  *  -----------------
- *    · ítem `multa`  -> `multas:gestionar` o `caja_chica:gestionar`
+ *    · ítem `multa`  -> `multas:gestionar` (Tesorero / Administrador)
  *    · ítem `aporte` -> `multas:gestionar` o `caja_chica:gestionar`
  *
- *  Tanto el Tesorero como el rol Caja Chica pueden cobrar multas del Anexo I y
- *  aportes del Anexo II desde el carrito, sin bloqueos entre pestañas. Un cobro
- *  mixto también queda permitido para ambos roles.
+ *  El Tesorero y el Administrador cobran ambos anexos. El rol Caja Chica sólo
+ *  cobra aportes del Anexo II: un carrito mixto queda reservado a Tesorería.
  *
  *  Body
  *  ----
@@ -261,16 +260,16 @@ $total = round($total, 2);
 /* Permisos por tipo de ítem                                                   */
 /* -------------------------------------------------------------------------- */
 
-// Tesorero y Caja Chica pueden cobrar ambos anexos desde este carrito. El
-// Administrador conserva ambos permisos.
-$puedeCobrarAnexos =
-    rolTienePermiso($usuario['rol'], PERMISO_GESTIONAR_MULTAS)
+// Multas del Anexo I: exclusivas de `multas:gestionar` (Tesorero / Admin).
+// Aportes del Anexo II: Tesorero, Admin y Caja Chica (sólo aportes).
+$puedeMultas = rolTienePermiso($usuario['rol'], PERMISO_GESTIONAR_MULTAS);
+$puedeAportes = $puedeMultas
     || rolTienePermiso($usuario['rol'], PERMISO_GESTIONAR_CAJA_CHICA);
 
-if ($hayMultas && !$puedeCobrarAnexos) {
+if ($hayMultas && !$puedeMultas) {
     jsonError('Su rol (' . nombreRol($usuario['rol']) . ') no puede cobrar multas del Anexo I.', 403);
 }
-if ($hayAportes && !$puedeCobrarAnexos) {
+if ($hayAportes && !$puedeAportes) {
     jsonError('Su rol (' . nombreRol($usuario['rol']) . ') no puede registrar aportes del Anexo II.', 403);
 }
 

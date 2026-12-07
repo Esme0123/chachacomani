@@ -9,8 +9,7 @@ import {
   ShieldOff,
   Pickaxe,
   ZoomIn,
-  ZoomOut,
-  BarChart3
+  ZoomOut
 } from 'lucide-react';
 import { temaReglamento } from '../theme/lecturaTemas';
 
@@ -25,8 +24,6 @@ export default function Navbar({
   onOpenMobileMenu,
   selectedTab,
   setSelectedTab,
-  onOpenAdmin,
-  puedeVerEstadisticas = false,
   drmEnabled,
   onToggleDRM,
   puedeGestionarDrm = false,
@@ -166,23 +163,6 @@ export default function Navbar({
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </motion.button>
-
-            {/* Acceso al Dashboard de Estadísticas.
-                `estadisticas:ver` sólo lo tiene el Administrador (roles.php),
-                así que el botón se oculta para los demás roles. */}
-            {puedeVerEstadisticas && (
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={onOpenAdmin}
-                className="inline-flex items-center gap-1.5 px-2.5 py-2 text-ink-muted dark:text-gold-400 bg-cream-100 dark:bg-navy-800/80 hover:bg-cream-200 dark:hover:bg-navy-700/80 rounded-xl border border-sand-300 dark:border-slate-700/60 transition-colors"
-                title="Dashboard de Administrador: estadísticas de evaluación de artículos"
-                aria-label="Abrir estadísticas"
-              >
-                <BarChart3 className="w-4 h-4" />
-                <span className="hidden sm:inline text-[11px] font-semibold">Estadísticas</span>
-              </motion.button>
-            )}
 
             {/* Seguridad DRM.
                 CONTROL EXCLUSIVO DEL ADMIN (especificación 3.d): sólo el rol

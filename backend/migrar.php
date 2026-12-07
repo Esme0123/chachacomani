@@ -183,6 +183,7 @@ function ejecutarMigracion(array $argumentos): array
         'abonos_deudas',
         'notificaciones',
         'configuraciones',
+        'tipos_aportes',
     ];
     foreach ($tablas as $tabla) {
         if (tablaExiste($pdo, $tabla)) {
@@ -191,6 +192,39 @@ function ejecutarMigracion(array $argumentos): array
         }
         crearTablaDesdeSchema($pdo, $tabla);
         $log('Tabla `' . $tabla . '` creada.', 'ok');
+    }
+
+    // 1.b Semilla del catálogo de aportes (Anexo II). INSERT IGNORE + UNIQUE
+    //     sobre `concepto` la hace idempotente sin pisar ediciones del admin.
+    try {
+        $semilla = $pdo->prepare(
+            'INSERT IGNORE INTO `tipos_aportes` (`concepto`, `descripcion`, `frecuencia`, `monto`, `activo`)
+             VALUES (:concepto, :descripcion, :frecuencia, :monto, 1)'
+        );
+        $aportesSemilla = [
+            ['Aporte Ordinario al Fondo de Accidentes', 'Aporte mensual destinado al Fondo de Accidentes del socio.', 'MENSUAL', 50.00],
+            ['Aporte Ordinario', 'Aporte mensual ordinario del socio.', 'MENSUAL', 10.00],
+            ['Aporte Extraordinario', 'Aporte extraordinario aprobado por la Asamblea.', 'EXTRAORDINARIO', 100.00],
+            ['Fondo de Mantenimiento', 'Aporte mensual para el fondo de mantenimiento institucional.', 'MENSUAL', 100.00],
+        ];
+        $insertados = 0;
+        foreach ($aportesSemilla as list($concepto, $descripcion, $frecuencia, $monto)) {
+            $semilla->execute([
+                ':concepto' => $concepto,
+                ':descripcion' => $descripcion,
+                ':frecuencia' => $frecuencia,
+                ':monto' => $monto,
+            ]);
+            $insertados += $semilla->rowCount();
+        }
+        $log(
+            $insertados > 0
+                ? 'Catálogo de aportes sembrado: ' . $insertados . ' tipo(s) del Anexo II.'
+                : 'El catálogo de aportes ya estaba poblado (se conserva).',
+            'ok'
+        );
+    } catch (Throwable $e) {
+        $log('No se pudo sembrar el catálogo de aportes: ' . $e->getMessage(), 'error');
     }
 
     // 2. Usuarios: baja lógica (`activo`) y rol OSI --------------------

@@ -5,7 +5,7 @@
  * PUT  /api/usuarios.php                 Edición, baja, reactivación y clave
  * POST /api/usuarios.php?accion=importar_masivo  Carga masiva desde Excel
  *
- * Todos los endpoints exigen rol `admin` u `osi` (permiso usuarios:gestionar).
+ * Todos los endpoints exigen rol `osi` (único con el permiso usuarios:gestionar).
  */
 declare(strict_types=1);
 
@@ -17,7 +17,7 @@ require_once __DIR__ . '/auth_lib.php';
 enviarCors();
 manejarPreflight();
 
-$actor = exigirRol([ROL_ADMIN, ROL_OSI]);
+$actor = exigirRol([ROL_OSI]);
 $actorId = (int) $actor['id'];
 
 $metodo = metodoHttp();

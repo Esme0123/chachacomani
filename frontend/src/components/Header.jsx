@@ -81,6 +81,14 @@ export default function Header({ dark, onNavigate, onToggleTheme, onIrAPerfil })
         descripcion: 'Imagen del QR, banco, cuenta y WhatsApp de Tesorería',
         icono: '⚙️',
       })
+      // Catálogo editable de aportes del Anexo II.
+      disponibles.push({
+        id: 'tipos-aportes',
+        etiqueta: 'Tipos de Aportes',
+        boton: 'Tipos de Aportes',
+        descripcion: 'Escala de aportes del Anexo II',
+        icono: '🪙',
+      })
     }
     return disponibles
   }, [estaAutenticado, puede, usuario])

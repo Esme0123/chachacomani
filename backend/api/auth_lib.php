@@ -39,10 +39,10 @@ if (!defined('PERMISO_GESTIONAR_USUARIOS')) {
     define('PERMISO_GESTIONAR_USUARIOS', 'usuarios:gestionar');
 }
 
-/** ¿El rol puede gestionar cuentas de socios? (Administrador u OSI) */
+/** ¿El rol puede gestionar cuentas de socios? (exclusivo de OSI) */
 function rolGestionaUsuarios(?string $rol): bool
 {
-    return $rol === ROL_ADMIN || $rol === ROL_OSI;
+    return $rol === ROL_OSI;
 }
 
 /** Duración de la sesión en segundos (30 días). */

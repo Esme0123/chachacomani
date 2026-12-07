@@ -337,7 +337,7 @@ export default function GestionUsuarios({ dark, onNavigate, onToggleTheme }) {
             Acceso restringido
           </h1>
           <p className="font-mono text-xs text-[#294669]/80 dark:text-slate-400">
-            La gestión de usuarios es exclusiva de los roles Administrador y OSI.
+            La gestión de usuarios es exclusiva del rol OSI.
           </p>
           <button
             onClick={() => onNavigate('home')}

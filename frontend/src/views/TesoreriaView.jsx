@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { PERMISO_GESTIONAR_MULTAS } from '../services/permisosService.js'
 import * as multasService from '../services/multasService.js'
 import * as aportesService from '../services/aportesService.js'
+import * as tiposAportesService from '../services/tiposAportesService.js'
 import * as cobrosService from '../services/cobrosService.js'
 import * as deudasService from '../services/deudasService.js'
 import * as cajaChicaService from '../services/cajaChicaService.js'
@@ -32,9 +33,16 @@ function hoy() {
 }
 
 function frecuenciaAporte(aporte) {
+  const tipo = String(aporte?.frecuencia || '').toUpperCase()
+  if (tipo === 'MENSUAL') return 'Mensual'
+  if (tipo === 'ANUAL') return 'Anual'
+  if (tipo === 'SEMESTRAL') return 'Semestral'
+  if (tipo === 'EXTRAORDINARIO' || tipo === 'VARIABLE') return 'Extraordinario'
+
   const texto = `${aporte?.detalle || ''} ${aporte?.montoTexto || ''}`
   if (/mensual/i.test(texto)) return 'Mensual'
   if (/anual/i.test(texto)) return 'Anual'
+  if (/semestral/i.test(texto)) return 'Semestral'
   return 'Extraordinario'
 }
 
@@ -137,9 +145,42 @@ export default function TesoreriaView({ dark, onNavigate, onToggleTheme }) {
   })
   const [guardandoGasto, setGuardandoGasto] = useState(false)
 
-  // Catálogos Anexo I y II
+  // Catálogos Anexo I y II. Los aportes se leen de la tabla `tipos_aportes`;
+  // si el endpoint no está disponible se usa la escala estática del Anexo II.
   const catalogo = useMemo(() => multasService.catalogoInfracciones(ANEXO_I), [])
-  const aportesCatalogo = useMemo(() => aportesService.catalogoAportes(ANEXO_II), [])
+  const [tiposAportes, setTiposAportes] = useState([])
+
+  useEffect(() => {
+    if (!puedeGestionar) return
+    let activo = true
+    tiposAportesService
+      .listarTiposAportes()
+      .then((lista) => {
+        if (activo && Array.isArray(lista)) setTiposAportes(lista)
+      })
+      .catch((err) => {
+        console.error('No se pudieron cargar los tipos de aportes:', err)
+      })
+    return () => {
+      activo = false
+    }
+  }, [puedeGestionar])
+
+  const aportesCatalogo = useMemo(() => {
+    if (tiposAportes.length > 0) {
+      return tiposAportes.map((tipo) => ({
+        clave: `a2:${tipo.id}`,
+        grupo: 'Anexo II · Escala de Aportes',
+        concepto: tipo.concepto,
+        detalle: tipo.descripcion || '',
+        frecuencia: tipo.frecuencia,
+        monto: Number(tipo.monto),
+        montoTexto: `Bs. ${formatearMonto(tipo.monto)}`,
+        variable: String(tipo.frecuencia || '').toUpperCase() === 'EXTRAORDINARIO',
+      }))
+    }
+    return aportesService.catalogoAportes(ANEXO_II)
+  }, [tiposAportes])
 
   // Carga de socios
   useEffect(() => {

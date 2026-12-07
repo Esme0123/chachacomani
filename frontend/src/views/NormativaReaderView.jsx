@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     BookOpen,
@@ -6,18 +6,12 @@ import {
     Pickaxe,
     AlertTriangle,
     ArrowUp,
-    Sparkles,
-    FilePenLine,
-    ClipboardList,
-    BarChart3
+    Sparkles
 } from 'lucide-react';
 
 import { useDRM } from '../hooks/useDRM';
 import { useDRMEstado } from '../context/DRMContext.jsx';
-import { useAuth } from '../context/AuthContext.jsx';
-import { PERMISO_VER_ESTADISTICAS } from '../services/permisosService';
 import { useTTS } from '../hooks/useTTS';
-import { useRefrescoEstadisticas } from '../hooks/useRefrescoEstadisticas';
 
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
@@ -28,8 +22,6 @@ import ProgressBar from '../components/ProgressBar';
 import SplashScreen from '../components/SplashScreen';
 import CasquitoWidget from '../components/CasquitoWidget';
 import SelectionTooltip from '../components/SelectionTooltip';
-import ModalFormulario from '../components/ModalFormulario';
-import AdminDashboard from '../components/AdminDashboard';
 
 /**
  * Lector de Normativa GENÉRICO: sirve tanto al Reglamento Interno como al
@@ -40,8 +32,6 @@ import AdminDashboard from '../components/AdminDashboard';
  *     tipo: 'reglamento' | 'estatuto',
  *     tema: temaReglamento | temaEstatuto,
  *     metadata, capitulos, anexos (o null),
- *     votos: { obtenerMisVotos, obtenerEstadisticas, votarArticulo },
- *     formUrl (o null), mostrarFormulario,
  *     strings: { ...todas las cadenas visibles del documento }
  *   }
  */
@@ -52,9 +42,6 @@ export default function NormativaReaderView({ documento, onVolver, onCobrarMulta
         metadata,
         capitulos,
         anexos,
-        votos,
-        formUrl = null,
-        mostrarFormulario = true,
         strings,
     } = documento;
 
@@ -77,11 +64,6 @@ export default function NormativaReaderView({ documento, onVolver, onCobrarMulta
     // El estado real y la capacidad de gestionarlo vienen del contexto global.
     const { puedeGestionar: puedeGestionarDrm } = useDRMEstado();
 
-    // El Dashboard de evaluación de artículos es una pantalla de administración:
-    // `estadisticas:ver` sólo lo tiene el Administrador (roles.php).
-    const { puede: puede } = useAuth();
-    const puedeVerEstadisticas = puede(PERMISO_VER_ESTADISTICAS);
-
     // 2. Estados de Interfaz
     const [showSplash, setShowSplash] = useState(true);
     const [isDark, setIsDark] = useState(() => {
@@ -94,13 +76,7 @@ export default function NormativaReaderView({ documento, onVolver, onCobrarMulta
     const [selectedTab, setSelectedTab] = useState('capitulos'); // 'capitulos' | 'anexos'
     const [searchTerm, setSearchTerm] = useState('');
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-    const [isFormModalOpen, setIsFormModalOpen] = useState(false);
-    const [isAdminOpen, setIsAdminOpen] = useState(false);
     const [showScrollTop, setShowScrollTop] = useState(false);
-    const [backendError, setBackendError] = useState(null);
-    const [backendErrorVisible, setBackendErrorVisible] = useState(false);
-    const [votosPorArticulo, setVotosPorArticulo] = useState({});
-    const [articulosPorId, setArticulosPorId] = useState({});
 
     // 3. TTS Hook (El Casquito Minero)
     const tts = useTTS();
@@ -157,53 +133,6 @@ export default function NormativaReaderView({ documento, onVolver, onCobrarMulta
 
     const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
-    // Abre el Panel de Estadísticas. El DRM ya no se "marca" aquí: su estado
-    // es global y sólo el Administrador puede alterarlo (ver DRMContext).
-    // Se comprueba el permiso también en la UI: el backend valida por su lado.
-    const abrirAdmin = () => {
-        if (!puedeVerEstadisticas) return;
-        setIsAdminOpen(true);
-    };
-
-    // Toast visible de errores del backend PHP/MySQL.
-    const mostrarErrorBackend = (mensaje) => {
-        setBackendError(mensaje);
-        setBackendErrorVisible(true);
-    };
-    const ocultarErrorBackend = () => setBackendErrorVisible(false);
-
-    // Convierte la respuesta de estadísticas en el mapa que consume
-    // ArticleCard (articulo_id -> { likes, dislikes, total, aprobacion, userVote }).
-    const construirMapaVotos = (stats) => {
-        const nuevoMapa = {};
-        stats.capitulos.forEach((c) => {
-            c.articulos.forEach((a) => {
-                nuevoMapa[a.id] = {
-                    likes: a.likes,
-                    dislikes: a.dislikes,
-                    total: a.total,
-                    aprobacion: a.aprobacion,
-                    userVote: a.userVote || null,
-                };
-            });
-        });
-        return nuevoMapa;
-    };
-
-    // Refresco en segundo plano de los contadores (polling + foco) SIN toasts
-    // para no interrumpir la lectura: solo se registran los errores en consola.
-    const refrescarContadores = useCallback(async () => {
-        try {
-            const stats = await votos.obtenerEstadisticas();
-            setVotosPorArticulo(construirMapaVotos(stats));
-        } catch (error) {
-            console.error('Error backend:', error);
-        }
-    }, [votos]);
-
-    // 1. Polling (cada 7s) + 2. revalidación al volver a la app (focus/visibility)
-    useRefrescoEstadisticas(refrescarContadores, { intervaloMs: 7000 });
-
     const currentCapitulo = useMemo(
         () => capitulos.find((c) => c.id === selectedCapituloId) || capitulos[0],
         [capitulos, selectedCapituloId]
@@ -249,79 +178,6 @@ export default function NormativaReaderView({ documento, onVolver, onCobrarMulta
         tts.speak(text, readId);
     };
 
-    // Evaluación de artículos: registra el voto y refresca estadísticas
-    const votarArticuloById = async (articuloId, tipoVoto) => {
-        try {
-            const capituloId = articulosPorId[articuloId]?.capituloId;
-            await votos.votarArticulo(articuloId, tipoVoto, capituloId);
-        } catch (error) {
-            console.error('Error backend:', error);
-            if (error?.status === 409) {
-                await votos.obtenerMisVotos().catch(() => { });
-                mostrarErrorBackend('Ya has evaluado este artículo.');
-            } else {
-                mostrarErrorBackend(error?.message || 'Error al registrar voto en la base de datos.');
-            }
-            return;
-        }
-
-        // Voto registrado: refresco INMEDIATO de los contadores globales.
-        try {
-            const stats = await votos.obtenerEstadisticas();
-            setVotosPorArticulo(construirMapaVotos(stats));
-        } catch (error) {
-            console.error('Error backend:', error);
-            mostrarErrorBackend('El voto se registró, pero no se pudieron actualizar las estadísticas.');
-        }
-    };
-
-    // Mapa de consulta rápida: article.id -> capitulo (para votar desde búsquedas)
-    useEffect(() => {
-        const mapa = {};
-        capitulos.forEach((cap) => {
-            cap.articulos.forEach((art) => {
-                mapa[art.id] = { capituloId: cap.id, numero: art.numero, titulo: art.denominacion };
-            });
-        });
-        setArticulosPorId(mapa);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [capitulos]);
-
-    // Carga inicial: estadísticas + votos del usuario (anti-spam: botones bloqueados)
-    useEffect(() => {
-        let activo = true;
-        (async () => {
-            try {
-                const misVotos = await votos.obtenerMisVotos();
-                const stats = await votos.obtenerEstadisticas();
-
-                const nuevoMapa = {};
-                stats.capitulos.forEach((c) => {
-                    c.articulos.forEach((a) => {
-                        const userVote = a.userVote || (misVotos[a.id] ? misVotos[a.id] : null);
-                        nuevoMapa[a.id] = {
-                            likes: a.likes,
-                            dislikes: a.dislikes,
-                            total: a.total,
-                            aprobacion: a.aprobacion,
-                            userVote,
-                        };
-                    });
-                });
-                if (activo) setVotosPorArticulo(nuevoMapa);
-            } catch (error) {
-                console.error('Error backend:', error);
-                if (activo) {
-                    mostrarErrorBackend('No se pudieron cargar los votos desde la base de datos.');
-                }
-            }
-        })();
-        return () => {
-            activo = false;
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [votos]);
-
     // Seguidor de lectura: desplaza automáticamente hacia el elemento en lectura
     useEffect(() => {
         if (!tts.currentlyReadingId) return;
@@ -350,17 +206,6 @@ export default function NormativaReaderView({ documento, onVolver, onCobrarMulta
                     variant={isDark ? 'dark' : 'cream'}
                 />
 
-                {/* Alerta Toast de Errores del Backend (MySQL/API) */}
-                <DRMToast
-                    key={backendError || 'backend-error'}
-                    message={backendError}
-                    isVisible={backendErrorVisible}
-                    onClose={ocultarErrorBackend}
-                    variant={isDark ? 'dark' : 'cream'}
-                    title="Error de Conexión"
-                    tone="error"
-                />
-
                 {/* Botón Volver al Inicio */}
                 <div className={`w-full border-b ${tema.barraVolver}`}>
                     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-4">
@@ -385,8 +230,6 @@ export default function NormativaReaderView({ documento, onVolver, onCobrarMulta
                     onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
                     selectedTab={selectedTab}
                     setSelectedTab={setSelectedTab}
-                    onOpenAdmin={abrirAdmin}
-                    puedeVerEstadisticas={puedeVerEstadisticas}
                     drmEnabled={drmEnabled}
                     onToggleDRM={toggleDRM}
                     puedeGestionarDrm={puedeGestionarDrm}
@@ -410,11 +253,6 @@ export default function NormativaReaderView({ documento, onVolver, onCobrarMulta
                         setSelectedTab={setSelectedTab}
                         isMobileOpen={isMobileMenuOpen}
                         onCloseMobile={() => setIsMobileMenuOpen(false)}
-                        onOpenAdmin={() => {
-                            setIsMobileMenuOpen(false);
-                            abrirAdmin();
-                        }}
-                        puedeVerEstadisticas={puedeVerEstadisticas}
                         drmEnabled={drmEnabled}
                         onToggleDRM={toggleDRM}
                         puedeGestionarDrm={puedeGestionarDrm}
@@ -499,8 +337,6 @@ export default function NormativaReaderView({ documento, onVolver, onCobrarMulta
                                                         readId={readId}
                                                         isReading={tts.currentlyReadingId === readId}
                                                         onListenArticle={listenArticle}
-                                                        voto={votosPorArticulo[art.id]}
-                                                        onVotar={votarArticuloById}
                                                         tema={tema}
                                                     />
                                                 );
@@ -578,46 +414,6 @@ export default function NormativaReaderView({ documento, onVolver, onCobrarMulta
                             <AnexosView anexos={anexos} searchTerm={searchTerm} fontSize={fontSize} onCobrarMulta={onCobrarMulta} />
                         )}
 
-                        {/* CTA Formulario de Observaciones (tras Disposiciones Finales) */}
-                        {mostrarFormulario && formUrl && (
-                            <section className="mt-12 pt-12 border-t border-sand-300 dark:border-slate-800 scroll-mt-24">
-                                <div
-                                    className={`relative overflow-hidden rounded-3xl border p-8 md:p-10 text-center ${isDark
-                                        ? tema.ctaCardOscuro
-                                        : tema.ctaCardClaro
-                                        }`}
-                                >
-                                    <div className={`absolute top-0 right-0 p-8 opacity-15 pointer-events-none ${isDark ? tema.ctaIcono : tema.ctaIconoClaro}`}>
-                                        <FilePenLine className="w-40 h-40" />
-                                    </div>
-
-                                    <div className="relative z-10 space-y-4 mx-auto max-w-2xl">
-                                        <div className={`flex items-center justify-center gap-2 text-xs font-mono font-bold uppercase tracking-widest ${isDark ? tema.ctaEyebrow : tema.ctaEyebrow}`}>
-                                            <Sparkles className="w-3.5 h-3.5" />
-                                            <span>{strings.ctaEyebrowA}</span>
-                                            <span className={`w-1.5 h-1.5 rounded-full ${isDark ? tema.ctaPunto : tema.ctaPuntoClaro}`} />
-                                            <span>{strings.ctaEyebrowB}</span>
-                                        </div>
-
-                                        <h2 className="font-serif text-xl md:text-2xl font-semibold leading-tight text-ink dark:text-slate-100">
-                                            {strings.ctaTitle}
-                                        </h2>
-
-                                        <p className={`text-xs md:text-sm leading-relaxed ${isDark ? 'text-slate-300' : 'text-ink-soft'}`}>
-                                            {strings.ctaText}
-                                        </p>
-
-                                        <button
-                                            onClick={() => setIsFormModalOpen(true)}
-                                            className={`inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-2xl bg-gradient-to-t text-sm font-bold hover:scale-[1.02] active:scale-[0.98] transition-all ${tema.ctaBoton}`}
-                                        >
-                                            <ClipboardList className="w-4 h-4" />
-                                            {strings.ctaButton}
-                                        </button>
-                                    </div>
-                                </div>
-                            </section>
-                        )}
                     </main>
                 </div>
 
@@ -645,52 +441,6 @@ export default function NormativaReaderView({ documento, onVolver, onCobrarMulta
                     )}
                 </AnimatePresence>
 
-                {/* Botón Flotante: Llenar Formulario */}
-                {mostrarFormulario && formUrl && (
-                    <motion.button
-                        initial={{ opacity: 0, scale: 0.8 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.8 }}
-                        whileHover={{ scale: 1.04 }}
-                        whileTap={{ scale: 0.96 }}
-                        onClick={() => setIsFormModalOpen(true)}
-                        className={`fixed bottom-24 right-6 z-50 inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-gradient-to-t text-sm font-bold shadow-2xl ${tema.ctaBoton}`}
-                        title="Llenar formulario de observaciones"
-                    >
-                        <ClipboardList className="w-5 h-5" />
-                        <span className="hidden sm:inline">{strings.ctaButton}</span>
-                    </motion.button>
-                )}
-
-                {/* Modal: Formulario de Observaciones (Google Forms) */}
-                <ModalFormulario
-                    isOpen={isFormModalOpen}
-                    onClose={() => setIsFormModalOpen(false)}
-                    isDark={isDark}
-                    tema={tema}
-                    metadata={metadata}
-                    formulario={strings.formulario}
-                    formUrl={formUrl}
-                />
-
-                {/* Modal: Dashboard de Administrador (evaluación de artículos).
-                    Sólo se monta si el rol tiene `estadisticas:ver`. */}
-                {puedeVerEstadisticas && (
-                    <AdminDashboard
-                        isOpen={isAdminOpen}
-                        onClose={() => setIsAdminOpen(false)}
-                        isDark={isDark}
-                        drmEnabled={drmEnabled}
-                        toggleDRM={toggleDRM}
-                        puedeGestionarDrm={puedeGestionarDrm}
-                        cambiandoDrm={cambiandoDrm}
-                        tema={tema}
-                        capitulos={capitulos}
-                        votos={votos}
-                        strings={strings}
-                    />
-                )}
-
                 {/* Footer Institucional */}
                 <footer className={`border-t py-8 text-xs transition-colors ${isDark ? 'border-slate-800/80 bg-navy-950 text-slate-500' : 'border-sand-300 bg-white text-ink-muted'}`}>
                     <div className="max-w-7xl mx-auto px-4 text-center space-y-2">
@@ -704,19 +454,6 @@ export default function NormativaReaderView({ documento, onVolver, onCobrarMulta
                             {strings.footerBadges.map((badge) => (
                                 <span key={badge}>{badge}</span>
                             ))}
-                            {puedeVerEstadisticas && (
-                                <button
-                                    onClick={abrirAdmin}
-                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border transition-colors ${isDark
-                                        ? 'border-slate-700 text-slate-500 hover:border-gold-500/50'
-                                        : 'border-sand-300 text-ink-muted hover:border-gold-500/50'
-                                        } ${tema.footerBadgeAcento}`}
-                                    title="Dashboard de Administrador: estadísticas de evaluación de artículos"
-                                >
-                                    <BarChart3 className="w-3 h-3" />
-                                    Admin
-                                </button>
-                            )}
                         </div>
                     </div>
                 </footer>

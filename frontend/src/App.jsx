@@ -10,6 +10,7 @@ import CajaChicaView from './views/CajaChicaView.jsx'
 import TesoreriaView from './views/TesoreriaView.jsx'
 import GestionUsuarios from './components/GestionUsuarios.jsx'
 import ConfiguracionQrView from './views/ConfiguracionQrView.jsx'
+import TiposAportesAdmin from './views/TiposAportesAdmin.jsx'
 import { CursorRippleOverlay } from './components/Effects.jsx'
 import { AuthProvider, useAuth } from './context/AuthContext.jsx'
 import { NotificacionesProvider } from './context/NotificacionesContext.jsx'
@@ -68,6 +69,7 @@ function AppShell() {
     tesoreria: [PERMISO_GESTIONAR_MULTAS],
     usuarios: [PERMISO_GESTIONAR_USUARIOS],
     'configuracion-qr': [PERMISO_GESTIONAR_DRM],
+    'tipos-aportes': [PERMISO_GESTIONAR_DRM],
   }
   const accesoPermitido = !ACCESO_VISTA[vista]
     || ACCESO_VISTA[vista].some((permiso) => puede(permiso))
@@ -205,6 +207,10 @@ function AppShell() {
 
       {vista === 'configuracion-qr' && usuario && accesoPermitido && (
         <ConfiguracionQrView dark={dark} onNavigate={setVista} onToggleTheme={toggleTheme} />
+      )}
+
+      {vista === 'tipos-aportes' && usuario && accesoPermitido && (
+        <TiposAportesAdmin dark={dark} onNavigate={setVista} onToggleTheme={toggleTheme} />
       )}
 
       {(vista === 'home' || vista === 'login' || vista === 'register') && (

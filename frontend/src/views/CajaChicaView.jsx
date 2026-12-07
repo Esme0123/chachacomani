@@ -10,6 +10,7 @@ import { PERMISO_GESTIONAR_CAJA_CHICA, PERMISO_GESTIONAR_MULTAS } from '../servi
 import * as cajaChicaService from '../services/cajaChicaService.js'
 import * as multasService from '../services/multasService.js'
 import * as aportesService from '../services/aportesService.js'
+import * as tiposAportesService from '../services/tiposAportesService.js'
 import * as cobrosService from '../services/cobrosService.js'
 import * as deudasService from '../services/deudasService.js'
 import { ANEXOS_DATA } from '../data/reglamentoData'
@@ -32,9 +33,16 @@ function hoy() {
 
 /** Frecuencia legible de un aporte del Anexo II. */
 function frecuenciaAporte(aporte) {
+  const tipo = String(aporte?.frecuencia || '').toUpperCase();
+  if (tipo === 'MENSUAL') return 'Mensual';
+  if (tipo === 'ANUAL') return 'Anual';
+  if (tipo === 'SEMESTRAL') return 'Semestral';
+  if (tipo === 'EXTRAORDINARIO' || tipo === 'VARIABLE') return 'Extraordinario';
+
   const texto = `${aporte?.detalle || ''} ${aporte?.montoTexto || ''}`;
   if (/mensual/i.test(texto)) return 'Mensual';
   if (/anual/i.test(texto)) return 'Anual';
+  if (/semestral/i.test(texto)) return 'Semestral';
   if (/variable|contingencia|extraordinari/i.test(texto)) return 'Extraordinario';
   return 'Extraordinario';
 }
@@ -122,12 +130,11 @@ const ANEXO_II = ANEXOS_DATA.find((anexo) => anexo?.tablas?.some((t) => t.id ===
 export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroInicial, onCobroConsumido }) {
   const { logout, puede } = useAuth();
   const puedeGastos = puede(PERMISO_GESTIONAR_CAJA_CHICA);
-  // Tanto el Tesorero como el rol Caja Chica pueden cobrar multas (Anexo I) y
-  // aportes (Anexo II) desde este panel.
-  const puedeCobrarAnexos =
+  // Caja Chica sólo gestiona aportes del Anexo II (y sus egresos menores).
+  // Las multas del Anexo I quedan reservadas al Tesorero y al Administrador.
+  const puedeMultas = puede(PERMISO_GESTIONAR_MULTAS);
+  const puedeAportes =
     puede(PERMISO_GESTIONAR_MULTAS) || puede(PERMISO_GESTIONAR_CAJA_CHICA);
-  const puedeMultas = puedeCobrarAnexos;
-  const puedeAportes = puedeCobrarAnexos;
 
   const [mes, setMes] = useState(mesActual());
   const [datos, setDatos] = useState(null);
@@ -180,11 +187,49 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
 
   const [guardando, setGuardando] = useState(false);
 
-  // Catálogos del Anexo I y del Anexo II.
+  // Catálogos del Anexo I y del Anexo II. Los aportes se leen del backend
+  // (tabla `tipos_aportes`); si el endpoint no está disponible se usa la escala
+  // estática del Anexo II como respaldo.
   const catalogo = useMemo(() => multasService.catalogoInfracciones(ANEXO_I), []);
-  const aportesCatalogo = useMemo(() => aportesService.catalogoAportes(ANEXO_II), []);
+  const [tiposAportes, setTiposAportes] = useState([]);
+
+  useEffect(() => {
+    if (!puedeAportes) return;
+    let vivo = true;
+    tiposAportesService
+      .listarTiposAportes()
+      .then((lista) => {
+        if (vivo && Array.isArray(lista)) setTiposAportes(lista);
+      })
+      .catch((err) => {
+        console.error('No se pudieron cargar los tipos de aportes:', err);
+      });
+    return () => { vivo = false; };
+  }, [puedeAportes]);
+
+  const aportesCatalogo = useMemo(() => {
+    if (tiposAportes.length > 0) {
+      return tiposAportes.map((tipo) => ({
+        clave: `a2:${tipo.id}`,
+        grupo: 'Anexo II · Escala de Aportes',
+        concepto: tipo.concepto,
+        detalle: tipo.descripcion || '',
+        frecuencia: tipo.frecuencia,
+        monto: Number(tipo.monto),
+        montoTexto: `Bs. ${formatearMonto(tipo.monto)}`,
+        variable: String(tipo.frecuencia || '').toUpperCase() === 'EXTRAORDINARIO',
+      }));
+    }
+    return aportesService.catalogoAportes(ANEXO_II);
+  }, [tiposAportes]);
 
   const carritoDisponible = puedeMultas || puedeAportes;
+  const modosDisponibles = [puedeGastos, puedeMultas, puedeAportes].filter(Boolean).length;
+  const claseGridModos = modosDisponibles >= 3
+    ? 'sm:grid-cols-3'
+    : modosDisponibles === 2
+      ? 'sm:grid-cols-2'
+      : 'sm:grid-cols-1';
 
   // El padrón de socios llega en `GET /api/multas`, que lo devuelve tanto al
   // Tesorero (`multas:gestionar`) como al rol Caja Chica (`caja_chica:gestionar`).
@@ -515,6 +560,10 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
    */
   useEffect(() => {
     if (!cobroInicial) return;
+    if (!puedeMultas) {
+      onCobroConsumido?.();
+      return;
+    }
     setModo('multas');
     setFormAbierto(true);
     if (cobroInicial.socioId != null) setSocioIds([String(cobroInicial.socioId)]);
@@ -731,9 +780,9 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
                 </span>
               </button>
 
-              {/* Pestañas de modo de registro. Multas y Aportes quedan
-                  habilitadas tanto para el Tesorero como para Caja Chica. */}
-              <div role="tablist" aria-label="Modo de registro" className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {/* Pestañas de modo de registro. La pestaña de Multas sólo se
+                  ofrece a quien tiene `multas:gestionar`; Caja Chica ve Aportes. */}
+              <div role="tablist" aria-label="Modo de registro" className={`mt-4 grid grid-cols-1 ${claseGridModos} gap-2`}>
                 <button
                   type="button"
                   role="tab"
@@ -755,26 +804,27 @@ export default function CajaChicaView({ dark, onNavigate, onToggleTheme, cobroIn
                   </span>
                 </button>
 
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={modo === 'multas'}
-                  disabled={!puedeMultas}
-                  onClick={irAMultas}
-                  className={`text-left rounded-xl border-2 px-3 py-2.5 transition-colors disabled:opacity-55 disabled:cursor-not-allowed ${
-                    modo === 'multas'
-                      ? 'border-amber-500/60 bg-amber-500/15'
-                      : 'border-amber-500/25 dark:border-amber-500/30 hover:bg-amber-500/8'
-                  }`}
-                >
-                  <span className="flex items-center gap-2 font-display font-bold text-xs text-[#0D0B61] dark:text-white">
-                    <Scale className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                    ⚖️ Multas (Anexo I)
-                  </span>
-                  <span className="mt-0.5 block font-mono text-[10px] text-amber-700/85 dark:text-amber-300/85">
-                    {puedeMultas ? 'Elija una multa y haga clic en ＋ Agregar' : 'Su rol no habilita el cobro de multas'}
-                  </span>
-                </button>
+                {puedeMultas && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={modo === 'multas'}
+                    onClick={irAMultas}
+                    className={`text-left rounded-xl border-2 px-3 py-2.5 transition-colors ${
+                      modo === 'multas'
+                        ? 'border-amber-500/60 bg-amber-500/15'
+                        : 'border-amber-500/25 dark:border-amber-500/30 hover:bg-amber-500/8'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 font-display font-bold text-xs text-[#0D0B61] dark:text-white">
+                      <Scale className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                      ⚖️ Multas (Anexo I)
+                    </span>
+                    <span className="mt-0.5 block font-mono text-[10px] text-amber-700/85 dark:text-amber-300/85">
+                      Elija una multa y haga clic en ＋ Agregar
+                    </span>
+                  </button>
+                )}
 
                 <button
                   type="button"

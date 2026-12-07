@@ -251,3 +251,25 @@ CREATE TABLE IF NOT EXISTS `configuraciones` (
 INSERT INTO `configuraciones` (`clave`, `valor`)
 VALUES ('drm_activo', '1')
 ON DUPLICATE KEY UPDATE `clave` = `clave`;
+
+-- Catálogo de aportes del Anexo II. El rol `admin` lo administra desde el
+-- panel «Tipos de Aportes»; los carritos de Caja Chica y Tesorería lo leen de
+-- aquí. `activo = 0` equivale a una baja lógica.
+CREATE TABLE IF NOT EXISTS `tipos_aportes` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `concepto` VARCHAR(255) NOT NULL,
+  `descripcion` TEXT NULL,
+  `frecuencia` VARCHAR(50) NOT NULL DEFAULT 'MENSUAL',
+  `monto` DECIMAL(10,2) NOT NULL,
+  `activo` TINYINT(1) NOT NULL DEFAULT 1,
+  `creado_en` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_tipos_aportes_concepto` (`concepto`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Catálogo editable de aportes del Anexo II';
+
+-- Semilla del Anexo II (idempotente gracias al UNIQUE sobre `concepto`).
+INSERT IGNORE INTO `tipos_aportes` (`concepto`, `descripcion`, `frecuencia`, `monto`, `activo`) VALUES
+  ('Aporte Ordinario al Fondo de Accidentes', 'Aporte mensual destinado al Fondo de Accidentes del socio.', 'MENSUAL', 50.00, 1),
+  ('Aporte Ordinario', 'Aporte mensual ordinario del socio.', 'MENSUAL', 10.00, 1),
+  ('Aporte Extraordinario', 'Aporte extraordinario aprobado por la Asamblea.', 'EXTRAORDINARIO', 100.00, 1),
+  ('Fondo de Mantenimiento', 'Aporte mensual para el fondo de mantenimiento institucional.', 'MENSUAL', 100.00, 1);
