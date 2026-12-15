@@ -43,7 +43,7 @@ export const CARDS = [
     effect: 'electric',
     enDesarrollo: false,
     icon: '⚖️',
-    chapter: 'XII Títulos · 215 Arts.',
+    chapter: 'IV Títulos · 112 Arts.',
     color: '#53a2c7',
     palette: {
       primary: '#324e90',
@@ -52,7 +52,26 @@ export const CARDS = [
       cream: '#f8fdd8',
     },
     imagen: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=800&q=80',
-    desc: 'Ley N.º 356 y Decreto Supremo N.º 1995 reglamentario',
+    desc: 'Ley N.º 356 de 11 de abril de 2013',
+  },
+  {
+    id: 8,
+    title: 'Reglamento Ley General de Cooperativas',
+    navTitle: 'Reglamento Ley 356 (D.S. 1995)',
+    vista: 'decreto-1995',
+    effect: 'glow',
+    enDesarrollo: false,
+    icon: '📑',
+    chapter: 'VIII Títulos · 100 Arts.',
+    color: '#76ba99',
+    palette: {
+      primary: '#76ba99',
+      secondary: '#adcf9f',
+      olive: '#ced89e',
+      accent: '#ffdcae',
+    },
+    imagen: 'https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&fit=crop&w=800&q=80',
+    desc: 'Decreto Supremo N.º 1995 reglamentario de la Ley N.º 356',
   },
 ]
 

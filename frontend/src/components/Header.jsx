@@ -180,8 +180,14 @@ export default function Header({ dark, onNavigate, onToggleTheme, onIrAPerfil })
                     <span className={`flex-1 min-w-0 font-display font-semibold text-sm leading-tight ${dark ? 'text-white' : 'text-[#0D0B61]'}`}>
                       {card.navTitle || card.title}
                     </span>
-                    <span className={`font-mono text-[10px] shrink-0 ${dark ? 'text-[#476EAE]' : 'text-[#294669]'}`}>
-                      {card.enDesarrollo === true ? '🚧' : '📜'}
+                    <span
+                      className={`font-mono text-[10px] shrink-0 ${
+                        card.enDesarrollo === true
+                          ? dark ? 'text-[#476EAE]' : 'text-[#294669]'
+                          : 'px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-semibold'
+                      }`}
+                    >
+                      {card.enDesarrollo === true ? '🚧' : 'Activo'}
                     </span>
                   </button>
                 ))}
@@ -304,8 +310,14 @@ export default function Header({ dark, onNavigate, onToggleTheme, onIrAPerfil })
                     >
                       <span className="text-base" style={{ color: card.color }}>{card.icon}</span>
                       <span className="flex-1 min-w-0 leading-tight">{card.navTitle || card.title}</span>
-                      <span className="font-mono text-[10px] shrink-0">
-                        {card.enDesarrollo === true ? '🚧' : '📜'}
+                      <span
+                        className={`font-mono text-[10px] shrink-0 ${
+                          card.enDesarrollo === true
+                            ? ''
+                            : 'px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-semibold'
+                        }`}
+                      >
+                        {card.enDesarrollo === true ? '🚧' : 'Activo'}
                       </span>
                     </button>
                   ))}

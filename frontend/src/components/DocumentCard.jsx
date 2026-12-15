@@ -6,7 +6,8 @@ export default function DocumentCard({ card, dark, onNavigate }) {
   const esReglamento = card.title === 'Reglamento Interno'
   const esEstatuto = card.title === 'Estatuto Orgánico'
   const esLeyCooperativas = card.vista === 'ley-cooperativas' || card.title === 'Ley General de Cooperativas'
-  const esDocumentoOficial = card.enDesarrollo === false || esReglamento || esEstatuto || esLeyCooperativas
+  const esDecreto1995 = card.vista === 'decreto-1995' || card.title === 'Reglamento Ley General de Cooperativas'
+  const esDocumentoOficial = card.enDesarrollo === false || esReglamento || esEstatuto || esLeyCooperativas || esDecreto1995
   const abrir = () =>
     onNavigate(
       esReglamento
@@ -15,7 +16,9 @@ export default function DocumentCard({ card, dark, onNavigate }) {
           ? 'estatuto'
           : esLeyCooperativas
             ? 'ley-cooperativas'
-            : 'en-desarrollo'
+            : esDecreto1995
+              ? 'decreto-1995'
+              : 'en-desarrollo'
     )
 
   const contenido = (
@@ -50,7 +53,9 @@ export default function DocumentCard({ card, dark, onNavigate }) {
             style={{
               color: esLeyCooperativas
                 ? (dark ? '#f8fdd8' : '#324e90')
-                : (dark ? (card.featured ? '#F6FF99' : '#ffffff') : '#0D0B61'),
+                : esDecreto1995
+                  ? (dark ? '#ffdcae' : '#1a2e24')
+                  : (dark ? (card.featured ? '#F6FF99' : '#ffffff') : '#0D0B61'),
             }}
           >
             {card.title}
@@ -66,22 +71,27 @@ export default function DocumentCard({ card, dark, onNavigate }) {
             style={{
               color: esLeyCooperativas
                 ? (dark ? '#f8fdd8cc' : '#324e90')
-                : (dark ? 'rgba(167,227,153,0.72)' : '#334155'),
+                : esDecreto1995
+                  ? (dark ? '#adcf9f' : '#244233')
+                  : (dark ? 'rgba(167,227,153,0.72)' : '#334155'),
             }}>
             {card.desc}
           </p>
 
-          {/* Chapter badge (ámbar constrastado en modo claro, o tonos #324e90 / #53a2c7 para Ley 356) */}
+          {/* Chapter badge */}
           <div
-            className={`px-3 py-0.5 rounded-full font-mono text-[11px] transition-all duration-300 ${
-              esLeyCooperativas
+            className={`px-3 py-0.5 rounded-full font-mono text-[11px] transition-all duration-300 ${esLeyCooperativas
                 ? (dark
-                    ? 'bg-[#324e90]/70 text-[#f8fdd8] border border-[#53a2c7]/70 font-semibold'
-                    : 'bg-[#324e90]/10 text-[#324e90] border border-[#53a2c7] font-bold')
-                : (dark
+                  ? 'bg-[#324e90]/70 text-[#f8fdd8] border border-[#53a2c7]/70 font-semibold'
+                  : 'bg-[#324e90]/10 text-[#324e90] border border-[#53a2c7] font-bold')
+                : esDecreto1995
+                  ? (dark
+                    ? 'bg-[#76ba99]/20 text-[#ffdcae] border border-[#76ba99]/70 font-semibold'
+                    : 'bg-[#adcf9f]/35 text-[#1a2e24] border border-[#76ba99] font-bold')
+                  : (dark
                     ? 'bg-[#E4D329]/15 text-[#E4D329] border border-[#E4D329]/50'
                     : 'bg-amber-100 text-amber-900 border border-amber-300 font-bold')
-            }`}
+              }`}
           >
             {card.chapter}
           </div>
@@ -93,7 +103,9 @@ export default function DocumentCard({ card, dark, onNavigate }) {
               height: hovered ? 56 : 40,
               background: esLeyCooperativas
                 ? 'linear-gradient(135deg, rgba(50,78,144,0.16), rgba(83,162,199,0.28))'
-                : `linear-gradient(135deg, ${card.color}12, ${card.color}22)`,
+                : esDecreto1995
+                  ? 'linear-gradient(135deg, rgba(118,186,153,0.22), rgba(255,220,174,0.34))'
+                  : `linear-gradient(135deg, ${card.color}12, ${card.color}22)`,
             }}
           >
             {hovered && <RippleOverlay x={50} y={50} ringColor={`${card.color}60`} />}
@@ -103,11 +115,17 @@ export default function DocumentCard({ card, dark, onNavigate }) {
                 style={
                   esLeyCooperativas
                     ? {
-                        border: '1px solid #53a2c7',
-                        background: dark ? '#324e90' : '#f8fdd8',
-                        color: dark ? '#f8fdd8' : '#324e90',
+                      border: '1px solid #53a2c7',
+                      background: dark ? '#324e90' : '#f8fdd8',
+                      color: dark ? '#f8fdd8' : '#324e90',
+                    }
+                    : esDecreto1995
+                      ? {
+                        border: '1px solid #76ba99',
+                        background: dark ? '#1f3329' : '#ffdcae',
+                        color: dark ? '#ffdcae' : '#1a2e24',
                       }
-                    : { border: `1px solid ${card.color}66`, color: card.color }
+                      : { border: `1px solid ${card.color}66`, color: card.color }
                 }
               >
                 {String(card.id).padStart(2, '0')}
@@ -121,16 +139,15 @@ export default function DocumentCard({ card, dark, onNavigate }) {
               e.stopPropagation()
               abrir()
             }}
-            className={`w-full py-2 rounded-lg font-display text-sm tracking-wider transition-all duration-300 ${
-              esLeyCooperativas
-                ? (dark
-                    ? 'font-bold bg-[#324e90] text-[#f8fdd8] border border-[#53a2c7] hover:bg-[#53a2c7] hover:text-[#0f172a]'
-                    : 'font-bold bg-[#324e90] text-[#f8fdd8] border-2 border-[#53a2c7] hover:bg-[#53a2c7] hover:text-[#0f172a]')
-                : (dark
+            className={`w-full py-2 rounded-lg font-display text-sm tracking-wider transition-all duration-300 ${esLeyCooperativas
+                ? 'font-bold bg-[#324e90] text-[#f8fdd8] border border-[#53a2c7] hover:bg-[#53a2c7] hover:text-[#0f172a]'
+                : esDecreto1995
+                  ? 'font-bold bg-[#76ba99] text-[#1a2e24] border border-[#adcf9f] hover:bg-[#ffdcae] hover:text-[#1a2e24]'
+                  : (dark
                     ? 'font-semibold'
                     : 'border-2 border-[#0D0B61] text-[#0D0B61] bg-slate-50 hover:bg-[#0D0B61] hover:text-white font-bold')
-            }`}
-            style={!esLeyCooperativas && dark ? { background: `${card.color}18`, color: '#E4D329', border: `1px solid ${card.color}55` } : undefined}
+              }`}
+            style={!esLeyCooperativas && !esDecreto1995 && dark ? { background: `${card.color}18`, color: '#E4D329', border: `1px solid ${card.color}55` } : undefined}
           >
             Ver
           </button>
@@ -179,22 +196,32 @@ export default function DocumentCard({ card, dark, onNavigate }) {
             </div>
 
             <span
-              className={`font-mono text-[10px] tracking-widest rounded-full px-3 py-1 whitespace-nowrap border ${
-                esLeyCooperativas
+              className={`font-mono text-[10px] tracking-widest rounded-full px-3 py-1 whitespace-nowrap border ${esLeyCooperativas
                   ? 'text-[#f8fdd8] border-[#53a2c7] bg-[#324e90]/75'
-                  : 'text-[#E4D329] border-[#E4D329]/50'
-              }`}
+                  : esDecreto1995
+                    ? 'text-[#ffdcae] border-[#76ba99] bg-[#1f3329]/85'
+                    : 'text-[#E4D329] border-[#E4D329]/50'
+                }`}
             >
               {esDocumentoOficial ? 'DOCUMENTO OFICIAL' : 'SECCIÓN EN DESARROLLO'}
             </span>
             <h3 className="font-display font-bold text-white text-lg leading-tight">{card.title}</h3>
-            <p className={`text-xs leading-relaxed opacity-90 ${esLeyCooperativas ? 'text-[#f8fdd8]' : 'text-[#A7E399]'}`}>
+            <p
+              className={`text-xs leading-relaxed opacity-90 ${esLeyCooperativas
+                  ? 'text-[#f8fdd8]'
+                  : esDecreto1995
+                    ? 'text-[#adcf9f]'
+                    : 'text-[#A7E399]'
+                }`}
+            >
               {esDocumentoOficial
                 ? esLeyCooperativas
-                  ? 'Ley N.º 356 y Decreto Supremo N.º 1995 disponibles en el portal de lectura protegida.'
-                  : esEstatuto
-                    ? 'Marco legal disponible en el portal de lectura protegida de la Cooperativa.'
-                    : 'Normativa integral disponible en el portal de lectura protegida de la Cooperativa.'
+                  ? 'Ley N.º 356 de 11 de abril de 2013 disponible en el portal de lectura protegida.'
+                  : esDecreto1995
+                    ? 'Decreto Supremo N.º 1995 reglamentario disponible en el portal de lectura protegida.'
+                    : esEstatuto
+                      ? 'Marco legal disponible en el portal de lectura protegida de la Cooperativa.'
+                      : 'Normativa integral disponible en el portal de lectura protegida de la Cooperativa.'
                 : 'Sección en desarrollo. Este documento normativo estará disponible próximamente.'}
             </p>
             <button
@@ -202,16 +229,24 @@ export default function DocumentCard({ card, dark, onNavigate }) {
                 e.stopPropagation()
                 abrir()
               }}
-              className={`px-5 py-2 rounded-lg font-display font-bold text-xs tracking-wider transition-all hover:scale-105 ${
-                esLeyCooperativas ? 'text-[#f8fdd8]' : 'text-[#0D0B61]'
-              }`}
+              className={`px-5 py-2 rounded-lg font-display font-bold text-xs tracking-wider transition-all hover:scale-105 ${esLeyCooperativas
+                  ? 'text-[#f8fdd8]'
+                  : esDecreto1995
+                    ? 'text-[#1a2e24]'
+                    : 'text-[#0D0B61]'
+                }`}
               style={
                 esLeyCooperativas
                   ? {
-                      background: 'linear-gradient(135deg,#324e90,#53a2c7)',
-                      boxShadow: '0 4px 20px rgba(83,162,199,.45)',
+                    background: 'linear-gradient(135deg,#324e90,#53a2c7)',
+                    boxShadow: '0 4px 20px rgba(83,162,199,.45)',
+                  }
+                  : esDecreto1995
+                    ? {
+                      background: 'linear-gradient(135deg,#76ba99,#ffdcae)',
+                      boxShadow: '0 4px 20px rgba(118,186,153,.45)',
                     }
-                  : {
+                    : {
                       background: 'linear-gradient(135deg,#E4D329,#F6FF99)',
                       boxShadow: '0 4px 20px rgba(228,211,41,.45)',
                     }

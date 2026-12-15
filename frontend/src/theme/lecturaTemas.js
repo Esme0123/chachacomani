@@ -458,12 +458,165 @@ export const temaLeyCooperativas = {
   splashGradStop2: '#cfd610',
 };
 
+/* ============================================================================
+ * Tema del Decreto Supremo N.º 1995 (Reglamento de la Ley N.º 356)
+ * Paleta Institucional Exclusiva:
+ *   · Verde salvia / esmeralda suave principal   #76ba99
+ *   · Verde menta pastel secundario              #adcf9f
+ *   · Verde oliva claro / bordes y superficies   #ced89e
+ *   · Durazno / crema cálido para acentos        #ffdcae
+ *   · Tonos oscuros derivados (Modo Oscuro)      #16241d / #1f3329
+ *   · Texto oscuro legible (Modo Claro)          #1a2e24
+ * ========================================================================== */
+export const temaDecreto1995 = {
+  rootClass: 'theme-decreto-1995',
+  lectorFondo: 'bg-[#f4f7f2] dark:bg-[#16241d]',
+
+  barraVolver: 'border-[#76ba99]/50 bg-[#1a2e24]',
+  botonVolver:
+    'text-[#ffdcae] hover:text-[#1a2e24] hover:bg-[#adcf9f] bg-[#243d30] border-[#76ba99]/70',
+
+  barraProgreso:
+    'bg-gradient-to-r from-[#76ba99] via-[#adcf9f] to-[#ffdcae] shadow-[0_0_12px_rgba(118,186,153,0.75)]',
+
+  logoDisco:
+    'bg-gradient-to-tr from-[#76ba99] via-[#adcf9f] to-[#ffdcae] shadow-[0_0_20px_-5px_rgba(118,186,153,0.5)]',
+  logoIconoFondo: 'bg-[#ffdcae]/40 dark:bg-[#1f3329]',
+  logoIconoTexto: 'text-[#1a2e24] dark:text-[#adcf9f]',
+  marcaTexto: 'text-[#1a2e24] dark:text-[#76ba99]',
+  marcaBadge:
+    'bg-[#76ba99]/25 text-[#1a2e24] dark:bg-[#76ba99]/20 dark:text-[#ffdcae] border-[#76ba99]/60',
+  busquedaFocus: 'focus:ring-[#76ba99]/60',
+
+  tabActiva: 'bg-[#76ba99] text-[#1a2e24] font-bold shadow-sm border border-[#adcf9f]',
+  tabHover: 'hover:text-[#1a2e24] dark:hover:text-[#adcf9f]',
+
+  indiceIcono: 'text-[#1a2e24] dark:text-[#76ba99]',
+  iconoCapitulo: 'text-[#244233] dark:text-[#76ba99]',
+  selectorActivo: 'bg-[#76ba99] text-[#1a2e24] shadow-md font-bold',
+  botonEstadisticas:
+    'border-[#76ba99]/60 bg-[#adcf9f]/25 text-[#1a2e24] dark:text-[#adcf9f] hover:bg-[#76ba99]/30',
+  capituloSeleccionado:
+    'bg-[#adcf9f]/35 dark:bg-[#76ba99]/20 border border-[#76ba99] text-[#1a2e24] dark:text-[#ffdcae]',
+  capituloTituloSel: 'text-[#1a2e24] dark:text-[#ffdcae]',
+  footerAcento: 'text-[#1a2e24] dark:text-[#76ba99]',
+
+  resaltadoBusqueda:
+    'bg-[#ffdcae] dark:bg-[#ffdcae] text-[#1a2e24] dark:text-[#1a2e24]',
+  tarjetaFondo: 'bg-[#fffaf2] dark:bg-[#1f3329]',
+  tarjetaHoverBorde: 'hover:border-[#76ba99] dark:hover:border-[#adcf9f]/80',
+  lectAutoActiva: 'border-2 border-[#76ba99] shadow-lg shadow-[#76ba99]/30',
+  fileteH: 'via-[#76ba99]',
+  fileteV: 'via-[#adcf9f]',
+  etiquetaLeyendo: 'bg-[#ffdcae] text-[#1a2e24] font-bold shadow-lg shadow-[#ffdcae]/30',
+  numeroChip:
+    'bg-[#76ba99] dark:bg-[#243d30] border-2 border-[#ced89e] dark:border-[#76ba99] text-[#1a2e24] dark:text-[#ffdcae]',
+  etiquetaArticulo: 'text-[#234735] dark:text-[#adcf9f]',
+  btnEscuchar:
+    'border-[#76ba99] bg-[#adcf9f]/25 text-[#1a2e24] dark:border-[#76ba99]/60 dark:bg-[#76ba99]/15 dark:text-[#ffdcae] hover:bg-[#76ba99] hover:text-[#1a2e24] dark:hover:bg-[#76ba99]/30',
+  capBadgeIcono: 'text-[#234735] dark:text-[#76ba99]',
+  lineaSubitem: 'border-l-2 border-[#76ba99] dark:border-[#ffdcae]/70',
+  bookmarkIcono: 'text-[#234735] dark:text-[#76ba99]',
+  puntoEstado: 'bg-[#76ba99]',
+  votoInsignia:
+    'bg-[#ced89e]/35 border-[#76ba99] text-[#1a2e24] dark:text-[#ffdcae]',
+
+  heroCardOscuro:
+    'bg-gradient-to-br from-[#16241d] via-[#1f3329] to-[#294436] border-[#76ba99]/45 text-[#ffdcae] shadow-[0_0_24px_-5px_rgba(118,186,153,0.4)]',
+  heroCardClaro:
+    'bg-gradient-to-br from-[#ffdcae]/55 via-[#f4f7ee] to-[#adcf9f]/45 border-[#76ba99]/65 text-[#1a2e24] shadow-[0_10px_40px_-18px_rgba(26,46,36,0.25)]',
+  heroIcono: 'text-[#adcf9f]',
+  heroIconoClaro: 'text-[#76ba99]',
+  heroEyebrow: 'text-[#1a2e24] dark:text-[#ffdcae]',
+  heroPunto: 'bg-[#ffdcae]',
+  heroPuntoClaro: 'bg-[#76ba99]',
+  heroLineaBorde: 'border-[#76ba99]/45',
+
+  bannerBusqueda: 'bg-[#adcf9f]/25 border border-[#76ba99]/60',
+  bannerBusquedaTexto: 'text-[#1a2e24] dark:text-[#ffdcae]',
+  bannerBusquedaIcono: 'text-[#234735] dark:text-[#76ba99]',
+  btnLimpiarBusqueda: 'text-[#1a2e24] dark:text-[#ffdcae]',
+
+  botonNeutro:
+    'bg-[#fffaf2] dark:bg-[#1f3329] text-[#1a2e24] dark:text-[#ffdcae] border-[#ced89e] dark:border-[#76ba99]/45',
+  botonNeutroHover: 'hover:bg-[#adcf9f] hover:text-[#1a2e24]',
+  botonLeerCapitulo:
+    'border-[#76ba99] text-[#1a2e24] dark:border-[#76ba99]/60 dark:text-[#ffdcae] hover:bg-[#adcf9f]/25',
+  botonPrincipal:
+    'bg-[#76ba99] text-[#1a2e24] hover:bg-[#ffdcae] hover:text-[#1a2e24]',
+  botonPrincipalGradiente:
+    'from-[#76ba99] to-[#adcf9f] text-[#1a2e24] hover:from-[#adcf9f] hover:to-[#ffdcae]',
+
+  ctaCardOscuro:
+    'bg-gradient-to-br from-[#1f3329] via-[#16241d] to-[#111c16] border-[#76ba99]/45 shadow-[0_0_24px_-5px_rgba(118,186,153,0.4)]',
+  ctaCardClaro:
+    'bg-gradient-to-br from-[#ffdcae]/50 via-[#f4f7ee] to-[#ced89e]/50 border-[#76ba99]/60 shadow-[0_10px_40px_-18px_rgba(26,46,36,0.22)]',
+  ctaIcono: 'text-[#adcf9f]',
+  ctaIconoClaro: 'text-[#76ba99]',
+  ctaEyebrow: 'text-[#1a2e24] dark:text-[#ffdcae]',
+  ctaPunto: 'bg-[#ffdcae]',
+  ctaPuntoClaro: 'bg-[#76ba99]',
+  ctaBoton:
+    'from-[#76ba99] to-[#adcf9f] text-[#1a2e24] shadow-[0_0_28px_-5px_rgba(118,186,153,0.5)] hover:from-[#adcf9f] hover:to-[#ffdcae]',
+
+  fabSubir:
+    'bg-[#76ba99] hover:bg-[#ffdcae] text-[#1a2e24] shadow-[0_0_28px_-5px_rgba(118,186,153,0.55)]',
+  fabFormulario: (cta) => cta,
+
+  footerBadgeAcento: 'text-[#1a2e24] dark:text-[#76ba99]',
+
+  modalIcono:
+    'bg-gradient-to-tr from-[#76ba99] to-[#adcf9f] text-[#1a2e24] shadow-[0_0_20px_-5px_rgba(118,186,153,0.5)]',
+  modalHeaderClaro: 'bg-gradient-to-br from-[#ffdcae]/40 to-[#ced89e]/30 border-[#76ba99]/50',
+  modalEyebrow: 'text-[#1a2e24] dark:text-[#adcf9f]',
+  modalStrong: 'text-[#1a2e24] dark:text-[#ffdcae]',
+  modalCta:
+    'from-[#76ba99] to-[#adcf9f] text-[#1a2e24] shadow-[0_0_28px_-5px_rgba(118,186,153,0.5)]',
+  modalCheck: 'text-[#234735] dark:text-[#76ba99]',
+
+  adminIcono:
+    'bg-gradient-to-tr from-[#76ba99] to-[#adcf9f] text-[#1a2e24] shadow-[0_0_20px_-5px_rgba(118,186,153,0.5)]',
+  adminEyebrow: 'text-[#1a2e24] dark:text-[#adcf9f]',
+  adminHeaderClaro: 'bg-gradient-to-br from-[#ffdcae]/40 to-[#ced89e]/30 border-sand-300',
+  adminSpinner: 'border-[#adcf9f]/40 border-t-[#76ba99]',
+  adminProgreso: 'from-[#76ba99] via-[#adcf9f] to-[#ffdcae]',
+  adminFocus: 'focus:ring-[#76ba99]/60',
+  adminCeldaNum: 'text-[#1a2e24] dark:text-[#adcf9f]',
+  adminBarraOK: 'from-[#76ba99] to-[#adcf9f]',
+  adminBarraNO: 'from-rose-500 to-[#76ba99]',
+  adminCheck: 'text-[#234735] dark:text-[#76ba99]',
+  adminSelect: 'text-[#1a2e24] dark:text-[#adcf9f]',
+
+  cascPanel:
+    'bg-[#fffaf2] dark:bg-[#1f3329]/95 border-[#ced89e] dark:border-[#76ba99]/60 shadow-cream-panel dark:shadow-[0_0_30px_-5px_rgba(118,186,153,0.45)]',
+  cascTitulo: 'text-[#1a2e24] dark:text-[#ffdcae]',
+  cascProgreso: 'from-[#76ba99] via-[#adcf9f] to-[#ffdcae]',
+  cascPlay:
+    'from-[#76ba99] to-[#adcf9f] text-[#1a2e24] shadow-[0_0_20px_-5px_rgba(118,186,153,0.5)] hover:from-[#adcf9f] hover:to-[#ffdcae]',
+  cascRestablecer:
+    'border-[#76ba99] text-[#1a2e24] dark:border-[#76ba99]/60 dark:text-[#ffdcae] hover:bg-[#adcf9f]/25',
+  cascVelActivo: 'bg-[#76ba99] text-[#1a2e24] font-bold',
+  cascVelIcono: 'text-[#234735] dark:text-[#adcf9f]',
+  cascFondo:
+    'bg-[#fffaf2] dark:bg-[#1f3329] border-[#76ba99]/80 shadow-cream-panel dark:shadow-[0_0_30px_-5px_rgba(118,186,153,0.5)]',
+
+  splashFondo: 'bg-[#f4f7ee] dark:bg-[#16241d]',
+  splashTitulo: 'text-[#1a2e24] dark:text-[#ffdcae]',
+  splashAura1: 'bg-[#adcf9f]/35',
+  splashAura2: 'bg-[#ffdcae]/35',
+  splashAnillo: 'text-[#ced89e] dark:text-[#1f3329]',
+  splashGlow: 'bg-[#76ba99]/45',
+  splashGradStop1: '#76ba99',
+  splashGradStop2: '#ffdcae',
+};
+
 /**
  * Devuelve el objeto de tema activo según el tipo de documento.
- * @param {'reglamento'|'estatuto'|'ley-cooperativas'} tipo
+ * @param {'reglamento'|'estatuto'|'ley-cooperativas'|'decreto-1995'} tipo
  */
 export function obtenerTema(tipo) {
   if (tipo === 'estatuto') return temaEstatuto;
   if (tipo === 'ley-cooperativas') return temaLeyCooperativas;
+  if (tipo === 'decreto-1995') return temaDecreto1995;
   return temaReglamento;
 }
