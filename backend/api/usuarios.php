@@ -13,6 +13,7 @@ require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/roles.php';
 require_once __DIR__ . '/auth_lib.php';
+require_once __DIR__ . '/audit_lib.php';
 
 enviarCors();
 manejarPreflight();
@@ -200,6 +201,18 @@ if ($metodo === 'POST' && (($_GET['accion'] ?? '') === 'importar_masivo')) {
         jsonError('No se pudo completar la carga masiva.', 500);
     }
 
+    auditRegistrar([
+        'category' => AUDIT_CATEGORIA_APLICACION,
+        'action' => 'record.created',
+        'status' => 'success',
+        'resource' => 'Carga masiva de usuarios',
+        'actor' => auditActorDeUsuario($actor),
+        'changes' => [
+            'before' => null,
+            'after' => ['insertados' => $insertados, 'omitidos' => $omitidos],
+        ],
+    ]);
+
     jsonResponse([
         'ok'         => true,
         'insertados' => $insertados,
@@ -320,10 +333,43 @@ if ($metodo === 'POST') {
 
     $stmt = db()->prepare('SELECT `id`, `nombre`, `correo`, `rol`, `activo`, `creado_en` FROM `usuarios` WHERE `id` = :id');
     $stmt->execute([':id' => $nuevoId]);
+    $creado = $stmt->fetch() ?: [];
+
+    auditRegistrar([
+        'category' => AUDIT_CATEGORIA_APLICACION,
+        'action' => 'record.created',
+        'status' => 'success',
+        'resource' => 'Usuario: ' . $nuevoId,
+        'actor' => auditActorDeUsuario($actor),
+        'changes' => [
+            'before' => null,
+            'after' => [
+                'id' => $nuevoId,
+                'nombre' => (string) ($creado['nombre'] ?? $nombre),
+                'correo' => (string) ($creado['correo'] ?? $correo),
+                'rol' => (string) ($creado['rol'] ?? $rol),
+                'activo' => (int) ($creado['activo'] ?? 1) === 1,
+            ],
+        ],
+    ]);
+
+    if ($rol !== ROL_LECTURA) {
+        auditRegistrar([
+            'category' => AUDIT_CATEGORIA_SEGURIDAD,
+            'action' => 'role.permission.granted',
+            'status' => 'success',
+            'resource' => 'Usuario: ' . $nuevoId,
+            'actor' => auditActorDeUsuario($actor),
+            'changes' => [
+                'before' => ['rol' => null, 'permisos' => []],
+                'after' => ['rol' => $rol, 'permisos' => permisosDeRol($rol)],
+            ],
+        ]);
+    }
 
     jsonResponse([
         'ok'      => true,
-        'usuario' => usuarioPublico($stmt->fetch() ?: []),
+        'usuario' => usuarioPublico($creado),
         'mensaje' => 'Usuario creado correctamente.',
     ], 201);
 }
@@ -442,9 +488,75 @@ if ($nuevoActivo === 0 || ($nuevoRol !== null && $nuevoRol !== $objetivo['rol'])
 
 $stmt = db()->prepare('SELECT `id`, `nombre`, `correo`, `rol`, `activo`, `creado_en` FROM `usuarios` WHERE `id` = :id');
 $stmt->execute([':id' => $objetivoId]);
+$actualizado = $stmt->fetch() ?: [];
+
+$estadoAntes = [
+    'nombre' => (string) ($objetivo['nombre'] ?? ''),
+    'correo' => (string) ($objetivo['correo'] ?? ''),
+    'rol' => (string) ($objetivo['rol'] ?? ''),
+    'activo' => (int) ($objetivo['activo'] ?? 1) === 1,
+];
+$estadoDespues = [
+    'nombre' => (string) ($actualizado['nombre'] ?? ''),
+    'correo' => (string) ($actualizado['correo'] ?? ''),
+    'rol' => (string) ($actualizado['rol'] ?? ''),
+    'activo' => (int) ($actualizado['activo'] ?? 1) === 1,
+];
+
+$cambiosRegistro = [
+    'before' => $estadoAntes,
+    'after' => $estadoDespues,
+];
+if (isset($valores[':hash'])) {
+    // El hash de la contraseña jamás se audita; se deja la evidencia del cambio.
+    $cambiosRegistro['after']['contrasena'] = AUDIT_REDACTADO;
+}
+
+auditRegistrar([
+    'category' => AUDIT_CATEGORIA_APLICACION,
+    'action' => 'record.updated',
+    'status' => 'success',
+    'resource' => 'Usuario: ' . $objetivoId,
+    'actor' => auditActorDeUsuario($actor),
+    'changes' => $cambiosRegistro,
+]);
+
+if ($nuevoRol !== null && $nuevoRol !== $objetivo['rol']) {
+    $permisosAntes = permisosDeRol((string) $objetivo['rol']);
+    $permisosDespues = permisosDeRol($nuevoRol);
+    $accionRol = count($permisosDespues) >= count($permisosAntes)
+        ? 'role.permission.granted'
+        : 'role.permission.revoked';
+
+    auditRegistrar([
+        'category' => AUDIT_CATEGORIA_SEGURIDAD,
+        'action' => $accionRol,
+        'status' => 'success',
+        'resource' => 'Usuario: ' . $objetivoId,
+        'actor' => auditActorDeUsuario($actor),
+        'changes' => [
+            'before' => ['rol' => (string) $objetivo['rol'], 'permisos' => $permisosAntes],
+            'after' => ['rol' => $nuevoRol, 'permisos' => $permisosDespues],
+        ],
+    ]);
+}
+
+if ($nuevoActivo !== null && (int) $nuevoActivo !== (int) $objetivo['activo']) {
+    auditRegistrar([
+        'category' => AUDIT_CATEGORIA_SEGURIDAD,
+        'action' => (int) $nuevoActivo === 1 ? 'role.permission.granted' : 'role.permission.revoked',
+        'status' => 'success',
+        'resource' => 'Usuario: ' . $objetivoId,
+        'actor' => auditActorDeUsuario($actor),
+        'changes' => [
+            'before' => ['activo' => (int) $objetivo['activo'] === 1],
+            'after' => ['activo' => (int) $nuevoActivo === 1],
+        ],
+    ]);
+}
 
 jsonResponse([
     'ok'      => true,
-    'usuario' => usuarioPublico($stmt->fetch() ?: []),
+    'usuario' => usuarioPublico($actualizado),
     'mensaje' => 'Usuario actualizado correctamente.',
 ]);

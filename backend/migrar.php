@@ -185,6 +185,7 @@ function ejecutarMigracion(array $argumentos): array
         'configuraciones',
         'tipos_aportes',
         'reglamento_articulos',
+        'audit_logs',
     ];
     foreach ($tablas as $tabla) {
         if (tablaExiste($pdo, $tabla)) {
@@ -567,6 +568,34 @@ function ejecutarMigracion(array $argumentos): array
             continue;
         }
         $dll($pdo, 'ALTER TABLE `' . $tabla . '` ' . $sql, 'crear el índice `' . $nombre . '`', $log);
+    }
+
+    // 5.b Inmutabilidad de auditoría (append-only) ---------------------
+    //     Triggers defensivos: aunque alguien con acceso SQL intentara un
+    //     UPDATE/DELETE, la base lo rechaza. La aplicación ya no expone esas
+    //     operaciones; esto es una segunda capa de protección.
+    if (tablaExiste($pdo, 'audit_logs')) {
+        $triggers = [
+            'trg_audit_logs_no_update' => 'BEFORE UPDATE',
+            'trg_audit_logs_no_delete' => 'BEFORE DELETE',
+        ];
+        foreach ($triggers as $nombreTrigger => $momento) {
+            try {
+                $pdo->exec('DROP TRIGGER IF EXISTS `' . $nombreTrigger . '`');
+                $pdo->exec(
+                    'CREATE TRIGGER `' . $nombreTrigger . '` ' . $momento . ' ON `audit_logs`
+                     FOR EACH ROW SIGNAL SQLSTATE \'45000\'
+                     SET MESSAGE_TEXT = \'Los registros de auditoría son inmutables (append-only)\''
+                );
+                $log('Trigger `' . $nombreTrigger . '` activo (auditoría append-only).', 'ok');
+            } catch (Throwable $e) {
+                $log(
+                    'No se pudo crear el trigger `' . $nombreTrigger . '` (la inmutabilidad sigue garantizada por la aplicación): '
+                    . $e->getMessage(),
+                    'error'
+                );
+            }
+        }
     }
 
     // 6. Estado inicial del DRM ---------------------------------------

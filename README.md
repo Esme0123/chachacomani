@@ -41,7 +41,8 @@ validación definitiva siempre ocurre en PHP.
 | `lectura` (socio) | Leer normativa, votar, consultar sus multas y sus deudas. |
 | `tesorero` | Todo lo del socio, más gestión de multas del Anexo I y consulta contable. |
 | `caja_chica` | Todo lo del socio, más gestión de Caja Chica, cobros y deudas. |
-| `admin` | Control total: usuarios, roles, DRM, multas, caja chica y estadísticas. |
+| `admin` | Control total: DRM, multas, caja chica, configuración de pagos y estadísticas. Sin acceso a la auditoría ni a la gestión de cuentas. |
+| `osi` | Oficial de Seguridad de la Información: alta, edición, baja lógica y carga masiva de cuentas, más la **Auditoría del Sistema** inmutable (solo lectura y exportación). |
 
 ### 1.3 Estructura del repositorio
 
@@ -54,6 +55,9 @@ chachacomani/
 │   │   ├── auth_lib.php           # Tokens y usuario autenticado
 │   │   ├── roles.php              # Matriz RBAC
 │   │   ├── auth/                  # login, registro, perfil, password, usuarios
+│   │   ├── audit_lib.php          # Auditoría append-only (registro y sanitización)
+│   │   ├── auditoria.php          # Consulta de logs (solo rol OSI)
+│   │   ├── auditoria_evento.php   # Ingesta de eventos de aplicación
 │   │   ├── deudas.php             # Emisión, consulta y aprobación de deudas
 │   │   ├── notificar_pago.php     # Reporte de pago con comprobante
 │   │   ├── notificaciones.php     # Campana del Header
@@ -196,6 +200,9 @@ la operación de negocio.
 - `caja_chica_movimientos`: ingresos/egresos, con vínculos únicos `multa_id` y
   `deuda_id` para impedir asientos duplicados.
 - `configuraciones`: flags globales, incluido `drm_activo`.
+- `audit_logs`: registro inmutable de eventos de seguridad y de aplicación
+  (append-only). Sin claves foráneas: desactivar un usuario **no** borra su
+  historial, y `actor_id` se conserva como referencia histórica.
 
 ---
 
@@ -446,6 +453,36 @@ con ceros en el frontend a partir del catálogo oficial.
 | `/api/cobros` | POST | Cobro grupal del carrito. |
 | `/api/drm` | GET, POST | Configuración del DRM. |
 | `/api/votos` | GET, POST | Votos emitidos / registrar voto. |
+| `/api/auditoria` | GET | Consulta de los logs de auditoría (exclusivo del rol `osi`). |
+| `/api/auditoria/evento` | POST | Registra un evento de aplicación del usuario autenticado. |
+
+### 3.8 Auditoría del Sistema (append-only)
+
+Módulo exclusivo del rol `osi`. Registra en `audit_logs` dos familias de
+eventos y **no expone ninguna operación de edición o borrado**: no existen
+endpoints, funciones ni botones de UPDATE/DELETE.
+
+| Categoría | Acciones |
+| --- | --- |
+| `security` | `user.login.success`, `user.login.failed`, `user.logout`, `role.permission.granted`, `role.permission.revoked`, `drm.protection.toggled`, `audit.access.denied`, `audit.report.exported` |
+| `application` | `document.viewed`, `article.tts.played`, `article.search.executed`, `record.created`, `record.updated`, `record.deleted`, `config.system.updated` |
+
+Cada fila almacena `id`, `category`, `timestamp` (ISO 8601 con offset
+`-04:00`), `actor {id, name, role, type, ip}`, `action`, `status`
+(`success`/`failure`/`denied`), `resource` y `changes {before, after}`. Todo
+payload pasa por `sanitizeAuditPayload()`, que enmascara como `[REDACTED]`
+contraseñas, tokens, secretos, cookies, tarjetas y documentos privados.
+
+`integrity_hash` encadena el SHA-256 del registro anterior: alterar una fila
+rompe la cadena y la interfaz muestra la verificación como inválida. Además,
+`migrar.php` intenta crear los triggers `trg_audit_logs_no_update` y
+`trg_audit_logs_no_delete` como segunda capa de protección.
+
+La vista `auditoria` (menú de perfil → *Auditoría OSI*) ofrece KPIs, pestañas
+Todos / Seguridad / Aplicación, filtros por estado, fecha y texto libre, el
+detalle *Before / After* de cada evento y la exportación a Excel (dos hojas) y
+PDF con sello de integridad. Cada exportación se registra a sí misma como
+`audit.report.exported`.
 
 ---
 

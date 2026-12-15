@@ -20,6 +20,7 @@ require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/roles.php';
 require_once __DIR__ . '/auth_lib.php';
+require_once __DIR__ . '/audit_lib.php';
 
 enviarCors();
 manejarPreflight();
@@ -412,7 +413,7 @@ if ($metodo === 'GET') {
 /* POST / PUT / DELETE — sólo Administrador                                    */
 /* -------------------------------------------------------------------------- */
 
-exigirRol([ROL_ADMIN]);
+$administrador = exigirRol([ROL_ADMIN]);
 
 /* ---------------------------- POST: crear -------------------------------- */
 if ($metodo === 'POST') {
@@ -437,9 +438,28 @@ if ($metodo === 'POST') {
         jsonError('No se pudo crear el artículo del Reglamento.', 500);
     }
 
+    $creado = buscarArticuloReglamento($id);
+
+    auditRegistrar([
+        'category' => AUDIT_CATEGORIA_APLICACION,
+        'action' => 'record.created',
+        'status' => 'success',
+        'resource' => 'Reglamento Interno — Artículo ' . $id,
+        'actor' => auditActorDeUsuario($administrador),
+        'changes' => [
+            'before' => null,
+            'after' => [
+                'id' => $id,
+                'capitulo' => $datos['capitulo_numero'] ?? null,
+                'articulo' => $datos['articulo_numero'] ?? null,
+                'titulo' => $datos['titulo'] ?? null,
+            ],
+        ],
+    ]);
+
     jsonResponse([
         'ok' => true,
-        'articulo' => articuloReglamentoPublico(buscarArticuloReglamento($id) ?? []),
+        'articulo' => articuloReglamentoPublico($creado ?? []),
         'mensaje' => 'Artículo creado correctamente.',
     ], 201);
 }
@@ -455,6 +475,11 @@ if ($metodo === 'PUT') {
     $datos = validarCamposReglamento($body, false);
     if ($datos === []) {
         jsonError('No se enviaron campos para actualizar.', 400);
+    }
+
+    $anterior = buscarArticuloReglamento($id);
+    if ($anterior === null) {
+        jsonError('El artículo indicado no existe.', 404);
     }
 
     try {
@@ -478,6 +503,26 @@ if ($metodo === 'PUT') {
         jsonError('El artículo indicado no existe.', 404);
     }
 
+    auditRegistrar([
+        'category' => AUDIT_CATEGORIA_APLICACION,
+        'action' => 'record.updated',
+        'status' => 'success',
+        'resource' => 'Reglamento Interno — Artículo ' . $id,
+        'actor' => auditActorDeUsuario($administrador),
+        'changes' => [
+            'before' => [
+                'capitulo' => $anterior['capitulo_numero'] ?? null,
+                'articulo' => $anterior['articulo_numero'] ?? null,
+                'titulo' => $anterior['titulo'] ?? null,
+            ],
+            'after' => [
+                'capitulo' => $actualizado['capitulo_numero'] ?? null,
+                'articulo' => $actualizado['articulo_numero'] ?? null,
+                'titulo' => $actualizado['titulo'] ?? null,
+            ],
+        ],
+    ]);
+
     jsonResponse([
         'ok' => true,
         'articulo' => articuloReglamentoPublico($actualizado),
@@ -493,11 +538,29 @@ if ($id <= 0) {
 }
 
 try {
+    $eliminado = buscarArticuloReglamento($id);
     db()->prepare('DELETE FROM `reglamento_articulos` WHERE `id` = :id')->execute([':id' => $id]);
 } catch (Throwable $e) {
     error_log('reglamento DELETE: ' . $e->getMessage());
     jsonError('No se pudo eliminar el artículo del Reglamento.', 500);
 }
+
+auditRegistrar([
+    'category' => AUDIT_CATEGORIA_APLICACION,
+    'action' => 'record.deleted',
+    'status' => 'success',
+    'resource' => 'Reglamento Interno — Artículo ' . $id,
+    'actor' => auditActorDeUsuario($administrador),
+    'changes' => [
+        'before' => $eliminado === null ? null : [
+            'id' => $id,
+            'capitulo' => $eliminado['capitulo_numero'] ?? null,
+            'articulo' => $eliminado['articulo_numero'] ?? null,
+            'titulo' => $eliminado['titulo'] ?? null,
+        ],
+        'after' => null,
+    ],
+]);
 
 jsonResponse([
     'ok' => true,

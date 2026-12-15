@@ -10,6 +10,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../helpers.php';
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../auth_lib.php';
+require_once __DIR__ . '/../audit_lib.php';
 
 enviarCors();
 manejarPreflight();
@@ -19,7 +20,19 @@ if (metodoHttp() !== 'POST') {
 }
 
 $token = tokenDesdePeticion();
+$usuario = usuarioActual();
 revocarSesion($token);
+
+if ($usuario !== null) {
+    auditRegistrar([
+        'category' => AUDIT_CATEGORIA_SEGURIDAD,
+        'action' => 'user.logout',
+        'status' => 'success',
+        'resource' => 'Sesión de usuario',
+        'actor' => auditActorDeUsuario($usuario),
+        'changes' => null,
+    ]);
+}
 
 jsonResponse([
     'ok'      => true,

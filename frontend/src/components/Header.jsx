@@ -8,6 +8,7 @@ import {
   PERMISO_GESTIONAR_CAJA_CHICA,
   PERMISO_GESTIONAR_MULTAS,
   PERMISO_GESTIONAR_USUARIOS,
+  PERMISO_VER_AUDITORIA,
   ROL_ADMIN,
   ROL_OSI,
 } from '../services/permisosService.js'
@@ -77,6 +78,17 @@ export default function Header({ dark, onNavigate, onToggleTheme, onIrAPerfil })
         boton: esOsi ? 'Gestión de Usuarios' : 'Usuarios y Roles',
         descripcion: esOsi ? 'Gestión de cuentas y altas masivas' : 'Socios, roles y cuentas',
         icono: '🛡️',
+      })
+    }
+    // Auditoría del sistema: exclusiva del Oficial de Seguridad de la
+    // Información (OSI). El backend vuelve a validar el rol en cada petición.
+    if (puede(PERMISO_VER_AUDITORIA)) {
+      disponibles.push({
+        id: 'auditoria',
+        etiqueta: 'Auditoría OSI',
+        boton: 'Auditoría OSI',
+        descripcion: 'Logs de seguridad y de aplicación (solo lectura)',
+        icono: '📋',
       })
     }
     // El Administrador administra la imagen del QR y los datos bancarios.

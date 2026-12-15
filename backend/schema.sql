@@ -295,3 +295,38 @@ CREATE TABLE IF NOT EXISTS `reglamento_articulos` (
   KEY `idx_reglamento_orden` (`orden`),
   KEY `idx_reglamento_capitulo` (`capitulo_numero`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Artículos editables del Reglamento Interno';
+
+-- ------------------------------------------------------------
+-- 6. AUDITORÍA DEL SISTEMA (APPEND-ONLY)
+-- ------------------------------------------------------------
+-- Registro inmutable de eventos de seguridad y de aplicación. Solo admite
+-- INSERT (backend/api/audit_lib.php) y SELECT (backend/api/auditoria.php).
+-- NO se crean endpoints, funciones ni botones de UPDATE/DELETE: incluso el
+-- rol OSI puede únicamente consultar y exportar.
+--
+-- `integrity_hash` encadena el SHA-256 del registro anterior para evidenciar
+-- cualquier manipulación posterior. El timestamp se guarda en ISO 8601 con la
+-- zona horaria de Bolivia (-04:00).
+CREATE TABLE IF NOT EXISTS `audit_logs` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `category` ENUM('security', 'application') NOT NULL,
+  `ocurrido_en` DATETIME NOT NULL,
+  `timestamp_iso` VARCHAR(40) NOT NULL,
+  `actor_id` INT NULL,
+  `actor_name` VARCHAR(150) NOT NULL DEFAULT '',
+  `actor_role` VARCHAR(30) NOT NULL DEFAULT '',
+  `actor_type` ENUM('user', 'system') NOT NULL DEFAULT 'user',
+  `actor_ip` VARCHAR(45) NOT NULL DEFAULT '',
+  `action` VARCHAR(64) NOT NULL,
+  `status` ENUM('success', 'failure', 'denied') NOT NULL DEFAULT 'success',
+  `resource` VARCHAR(255) NOT NULL DEFAULT '',
+  `changes_json` LONGTEXT NULL,
+  `integrity_hash` CHAR(64) NOT NULL,
+  `creado_en` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_audit_fecha` (`ocurrido_en`),
+  KEY `idx_audit_categoria` (`category`, `ocurrido_en`),
+  KEY `idx_audit_estado` (`status`),
+  KEY `idx_audit_accion` (`action`),
+  KEY `idx_audit_actor` (`actor_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Registro de auditoría inmutable (append-only)';

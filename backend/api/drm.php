@@ -25,6 +25,7 @@ require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/roles.php';
 require_once __DIR__ . '/auth_lib.php';
+require_once __DIR__ . '/audit_lib.php';
 
 enviarCors();
 manejarPreflight();
@@ -83,6 +84,8 @@ if ($metodo === 'GET') {
 
 $admin = exigirPermiso(PERMISO_GESTIONAR_DRM);
 
+$estadoAnterior = leerEstadoDrm();
+
 $body = leerBodyJson();
 $crudo = $body['activo'] ?? ($body['drmActivo'] ?? null);
 $activo = entradaBooleana($crudo);
@@ -108,6 +111,18 @@ try {
 }
 
 $estado = leerEstadoDrm();
+
+auditRegistrar([
+    'category' => AUDIT_CATEGORIA_SEGURIDAD,
+    'action' => 'drm.protection.toggled',
+    'status' => 'success',
+    'resource' => 'Seguridad DRM',
+    'actor' => auditActorDeUsuario($admin),
+    'changes' => [
+        'before' => ['activo' => $estadoAnterior['activo']],
+        'after' => ['activo' => $estado['activo']],
+    ],
+]);
 
 jsonResponse([
     'ok'            => true,

@@ -21,6 +21,7 @@ require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/roles.php';
 require_once __DIR__ . '/auth_lib.php';
+require_once __DIR__ . '/audit_lib.php';
 
 enviarCors();
 manejarPreflight();
@@ -167,9 +168,27 @@ if ($metodo === 'POST') {
         jsonError('No se pudo crear el tipo de aporte.', 500);
     }
 
+    $creado = buscarTipoAporte($id);
+
+    auditRegistrar([
+        'category' => AUDIT_CATEGORIA_APLICACION,
+        'action' => 'config.system.updated',
+        'status' => 'success',
+        'resource' => 'Tipos de aporte — Registro ' . $id,
+        'actor' => auditActorDeUsuario($admin),
+        'changes' => [
+            'before' => null,
+            'after' => [
+                'concepto' => $creado['concepto'] ?? null,
+                'frecuencia' => $creado['frecuencia'] ?? null,
+                'monto' => $creado['monto'] ?? null,
+            ],
+        ],
+    ]);
+
     jsonResponse([
         'ok' => true,
-        'tipoAporte' => tipoAportePublico(buscarTipoAporte($id) ?? []),
+        'tipoAporte' => tipoAportePublico($creado ?? []),
         'mensaje' => 'Tipo de aporte creado correctamente.',
     ], 201);
 }
@@ -209,9 +228,33 @@ if ($metodo === 'PUT') {
         jsonError('No se pudo actualizar el tipo de aporte.', 500);
     }
 
+    $actualizado = buscarTipoAporte($id);
+
+    auditRegistrar([
+        'category' => AUDIT_CATEGORIA_APLICACION,
+        'action' => 'config.system.updated',
+        'status' => 'success',
+        'resource' => 'Tipos de aporte — Registro ' . $id,
+        'actor' => auditActorDeUsuario($admin),
+        'changes' => [
+            'before' => [
+                'concepto' => $actual['concepto'] ?? null,
+                'frecuencia' => $actual['frecuencia'] ?? null,
+                'monto' => $actual['monto'] ?? null,
+                'activo' => (int) ($actual['activo'] ?? 1) === 1,
+            ],
+            'after' => [
+                'concepto' => $actualizado['concepto'] ?? null,
+                'frecuencia' => $actualizado['frecuencia'] ?? null,
+                'monto' => $actualizado['monto'] ?? null,
+                'activo' => (int) ($actualizado['activo'] ?? 1) === 1,
+            ],
+        ],
+    ]);
+
     jsonResponse([
         'ok' => true,
-        'tipoAporte' => tipoAportePublico(buscarTipoAporte($id) ?? []),
+        'tipoAporte' => tipoAportePublico($actualizado ?? []),
         'mensaje' => 'Tipo de aporte actualizado correctamente.',
     ]);
 }
@@ -230,6 +273,18 @@ if ($actual === null) {
 
 db()->prepare('UPDATE `tipos_aportes` SET `activo` = 0 WHERE `id` = :id')
     ->execute([':id' => $id]);
+
+auditRegistrar([
+    'category' => AUDIT_CATEGORIA_APLICACION,
+    'action' => 'config.system.updated',
+    'status' => 'success',
+    'resource' => 'Tipos de aporte — Registro ' . $id,
+    'actor' => auditActorDeUsuario($admin),
+    'changes' => [
+        'before' => ['activo' => (int) ($actual['activo'] ?? 1) === 1],
+        'after' => ['activo' => false],
+    ],
+]);
 
 jsonResponse([
     'ok' => true,

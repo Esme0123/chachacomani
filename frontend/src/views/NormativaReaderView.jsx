@@ -12,6 +12,7 @@ import {
 import { useDRM } from '../hooks/useDRM';
 import { useDRMEstado } from '../context/DRMContext.jsx';
 import { useTTS } from '../hooks/useTTS';
+import { registrarAplicacion } from '../services/auditService.js';
 
 import Navbar from '../components/Navbar';
 import Sidebar from '../components/Sidebar';
@@ -150,6 +151,54 @@ export default function NormativaReaderView({
         return () => { document.title = baseTitle; };
     }, [metadata?.tipo]);
 
+    /* ------------------------------------------------------------------ */
+    /* Auditoría de aplicación                                             */
+    /* ------------------------------------------------------------------ */
+    // 1. Cada apertura del lector registra `document.viewed`. Es el punto
+    //    único por el que pasan el Reglamento, el Estatuto, la Ley 356 y el
+    //    Decreto 1995, por lo que ningún documento queda sin auditar.
+    useEffect(() => {
+        registrarAplicacion(
+            'document.viewed',
+            `Normativa: ${metadata?.tipo || metadata?.nombre || tipo}`,
+            {
+                before: null,
+                after: {
+                    documento: tipo,
+                    titulo: metadata?.tipo || metadata?.nombre || null,
+                    capitulos: Array.isArray(capitulosProp) ? capitulosProp.length : null,
+                },
+            }
+        );
+        // Se registra una sola vez por documento abierto.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tipo]);
+
+    // 2. Búsquedas: se registra la consulta efectiva (no cada pulsación) y el
+    //    número de artículos encontrados.
+    useEffect(() => {
+        const consulta = searchTerm.trim();
+        if (consulta.length < 3) return undefined;
+
+        const temporizador = setTimeout(() => {
+            registrarAplicacion(
+                'article.search.executed',
+                `Búsqueda en ${metadata?.tipo || metadata?.nombre || tipo}`,
+                {
+                    before: null,
+                    after: {
+                        consulta,
+                        resultados: filteredArticulos.length,
+                        documento: tipo,
+                    },
+                }
+            );
+        }, 900);
+
+        return () => clearTimeout(temporizador);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [searchTerm, tipo]);
+
     const toggleTheme = () => setIsDark(!isDark);
     const increaseFontSize = () => setFontSize((prev) => Math.min(prev + 1, 22));
     const decreaseFontSize = () => setFontSize((prev) => Math.max(prev - 1, 13));
@@ -240,6 +289,21 @@ export default function NormativaReaderView({
             }))
         ];
         tts.speakSegments(segments);
+
+        registrarAplicacion(
+            'article.tts.played',
+            `Lectura por voz: ${metadata?.tipo || metadata?.nombre || tipo}`,
+            {
+                before: null,
+                after: {
+                    alcance: 'capitulo',
+                    documento: tipo,
+                    capitulo: `${currentCapitulo.numero_romano || currentCapitulo.id}`,
+                    titulo: currentCapitulo.titulo || null,
+                    articulos: currentCapitulo.articulos.length,
+                },
+            }
+        );
     };
 
     // Escuchar un Artículo individual (detiene cualquier lectura previa)
@@ -247,6 +311,20 @@ export default function NormativaReaderView({
         const prefix = art.partePrefix ?? (activeParte ? `${activeParte.id}-` : '');
         const readId = customReadId || `art-${prefix}${chapterId}-${art.numero}`;
         tts.speak(formatArticleSpeech(art), readId);
+
+        registrarAplicacion(
+            'article.tts.played',
+            `Lectura por voz: ${metadata?.tipo || metadata?.nombre || tipo}`,
+            {
+                before: null,
+                after: {
+                    alcance: 'articulo',
+                    documento: tipo,
+                    articulo: art.numero || null,
+                    denominacion: art.denominacion || null,
+                },
+            }
+        );
     };
 
     // Seguidor de lectura: desplaza automáticamente hacia el elemento en lectura

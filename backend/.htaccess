@@ -28,7 +28,7 @@ AddType application/json .json
 </IfModule>
 
 # Denegación de acceso directo a archivos sensibles de configuración/librerías
-<FilesMatch "^(db\.php|helpers\.php|roles\.php|auth_lib\.php|composer\.(json|lock))$">
+<FilesMatch "^(db\.php|helpers\.php|roles\.php|auth_lib\.php|audit_lib\.php|composer\.(json|lock))$">
     Require all denied
 </FilesMatch>
 

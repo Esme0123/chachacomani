@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { UserCog, KeyRound, Gavel, LogOut, Wallet, Receipt, Settings } from 'lucide-react'
+import { UserCog, KeyRound, Gavel, LogOut, Wallet, Receipt, Settings, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import {
   PERMISO_GESTIONAR_CAJA_CHICA,
   PERMISO_GESTIONAR_USUARIOS,
+  PERMISO_VER_AUDITORIA,
   ROL_ADMIN,
   ROL_OSI,
 } from '../services/permisosService.js'
@@ -104,6 +105,15 @@ export default function PerfilMenu({ dark, onNavigate, onIrAPerfil }) {
       etiqueta: usuario?.rol === ROL_OSI ? 'Gestión de Usuarios' : 'Usuarios y Roles',
       icono: UserCog,
       accion: () => navegar('usuarios'),
+    })
+  }
+
+  if (puede(PERMISO_VER_AUDITORIA)) {
+    items.push({
+      clave: 'auditoria',
+      etiqueta: 'Auditoría OSI',
+      icono: ShieldCheck,
+      accion: () => navegar('auditoria'),
     })
   }
 

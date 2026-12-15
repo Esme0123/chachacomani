@@ -151,6 +151,10 @@ const ALIAS_PHP = {
   votar: 'votar.php',
   'mis-votos': 'mis_votos.php',
   estadisticas: 'estadisticas.php',
+  auditoria: 'auditoria.php',
+  audit: 'auditoria.php',
+  'auditoria/evento': 'auditoria_evento.php',
+  'audit/evento': 'auditoria_evento.php',
 };
 
 /* -------------------------------------------------------------------------- */

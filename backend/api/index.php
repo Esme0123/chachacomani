@@ -21,6 +21,8 @@
  *      GET  /api/votos           ->  api/mis_votos.php
  *      GET  /api/estadisticas    ->  api/estadisticas.php
  *      POST /api/votos           ->  api/votar.php
+ *      GET  /api/auditoria       ->  api/auditoria.php        (solo rol OSI)
+ *      POST /api/auditoria/evento -> api/auditoria_evento.php
  *
  *  El acceso directo a los archivos `.php` sigue funcionando (compatibilidad
  *  con despliegues donde `mod_rewrite` no está disponible). El mapa es una
@@ -67,6 +69,13 @@ const RUTAS_API = [
     // Gestión de usuarios y roles (Administrador y OSI)
     'auth/usuarios'         => ['GET' => 'auth/usuarios.php', 'POST' => 'auth/usuarios.php', 'PUT' => 'auth/usuarios.php'],
     'usuarios'              => ['GET' => 'usuarios.php', 'POST' => 'usuarios.php', 'PUT' => 'usuarios.php'],
+
+    // Auditoría del sistema: consulta exclusiva del rol OSI (solo lectura) e
+    // ingesta de eventos de aplicación para cualquier usuario autenticado.
+    'auditoria'             => ['GET' => 'auditoria.php'],
+    'audit'                 => ['GET' => 'auditoria.php'],
+    'auditoria/evento'      => ['POST' => 'auditoria_evento.php'],
+    'audit/evento'          => ['POST' => 'auditoria_evento.php'],
 
     // Configuración global (el DRM sólo se escribe por el Administrador)
     'drm'                   => ['GET' => 'drm.php', 'POST' => 'drm.php'],

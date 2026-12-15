@@ -21,6 +21,7 @@ require_once __DIR__ . '/../helpers.php';
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../roles.php';
 require_once __DIR__ . '/../auth_lib.php';
+require_once __DIR__ . '/../audit_lib.php';
 
 enviarCors();
 manejarPreflight();
@@ -48,14 +49,45 @@ $stmt->execute([':correo' => $correo]);
 $fila = $stmt->fetch();
 
 if (!$fila || !verificarContrasena($clave, $fila['contrasena_hash'])) {
+    auditRegistrar([
+        'category' => AUDIT_CATEGORIA_SEGURIDAD,
+        'action' => 'user.login.failed',
+        'status' => 'failure',
+        'resource' => 'Autenticación',
+        'actor' => $fila ? auditActorDeUsuario($fila) : auditActorInvitado($correo),
+        'changes' => [
+            'before' => null,
+            'after' => ['correo' => $correo, 'motivo' => 'Credenciales inválidas'],
+        ],
+    ]);
     jsonError('Correo electrónico o contraseña incorrectos.', 401);
 }
 
 if ((int) $fila['activo'] !== 1) {
+    auditRegistrar([
+        'category' => AUDIT_CATEGORIA_SEGURIDAD,
+        'action' => 'user.login.failed',
+        'status' => 'failure',
+        'resource' => 'Autenticación',
+        'actor' => auditActorDeUsuario($fila),
+        'changes' => [
+            'before' => null,
+            'after' => ['correo' => $correo, 'motivo' => 'Cuenta inactiva o suspendida'],
+        ],
+    ]);
     jsonError('Su cuenta ha sido dada de baja o suspendida. Comuníquese con administración/OSI.', 403);
 }
 
 $token = crearSesion((int) $fila['id']);
+
+auditRegistrar([
+    'category' => AUDIT_CATEGORIA_SEGURIDAD,
+    'action' => 'user.login.success',
+    'status' => 'success',
+    'resource' => 'Sesión de usuario',
+    'actor' => auditActorDeUsuario($fila),
+    'changes' => null,
+]);
 
 jsonResponse([
     'ok'      => true,

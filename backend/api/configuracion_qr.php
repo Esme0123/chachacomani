@@ -23,6 +23,7 @@ require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/roles.php';
 require_once __DIR__ . '/auth_lib.php';
+require_once __DIR__ . '/audit_lib.php';
 
 enviarCors();
 manejarPreflight();
@@ -289,5 +290,25 @@ $configuracion = configuracionQrPublica();
 $configuracion['mensaje'] = $urlQr !== null
     ? 'Imagen del QR y datos de la cuenta actualizados.'
     : 'Datos de la cuenta bancaria actualizados.';
+
+auditRegistrar([
+    'category' => AUDIT_CATEGORIA_APLICACION,
+    'action' => 'config.system.updated',
+    'status' => 'success',
+    'resource' => 'Configuración QR / Pagos',
+    'actor' => auditActorDeUsuario($admin),
+    'changes' => [
+        'before' => [
+            'banco' => (string) ($datosActuales['banco'] ?? ''),
+            'tipoCuenta' => $tipoCuentaActual,
+            'qrUrl' => leerConfiguracionQr(CLAVE_QR_URL),
+        ],
+        'after' => [
+            'banco' => (string) ($datosCuenta['banco'] ?? ''),
+            'tipoCuenta' => $tipoCuenta,
+            'qrUrl' => $configuracion['qrCobroUrl'] ?? null,
+        ],
+    ],
+]);
 
 jsonResponse($configuracion);

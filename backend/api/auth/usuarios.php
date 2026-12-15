@@ -20,6 +20,7 @@ require_once __DIR__ . '/../helpers.php';
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../roles.php';
 require_once __DIR__ . '/../auth_lib.php';
+require_once __DIR__ . '/../audit_lib.php';
 
 enviarCors();
 manejarPreflight();
@@ -125,10 +126,43 @@ if ($metodo === 'POST') {
     $nuevoId = (int) db()->lastInsertId();
     $stmt = db()->prepare('SELECT `id`, `nombre`, `correo`, `rol`, `activo`, `creado_en` FROM `usuarios` WHERE `id` = :id');
     $stmt->execute([':id' => $nuevoId]);
+    $creado = $stmt->fetch() ?: [];
+
+    auditRegistrar([
+        'category' => AUDIT_CATEGORIA_APLICACION,
+        'action' => 'record.created',
+        'status' => 'success',
+        'resource' => 'Usuario: ' . $nuevoId,
+        'actor' => auditActorDeUsuario($admin),
+        'changes' => [
+            'before' => null,
+            'after' => [
+                'id' => $nuevoId,
+                'nombre' => (string) ($creado['nombre'] ?? $nombre),
+                'correo' => (string) ($creado['correo'] ?? $correo),
+                'rol' => (string) ($creado['rol'] ?? $rol),
+                'activo' => (int) ($creado['activo'] ?? 1) === 1,
+            ],
+        ],
+    ]);
+
+    if ($rol !== ROL_LECTURA) {
+        auditRegistrar([
+            'category' => AUDIT_CATEGORIA_SEGURIDAD,
+            'action' => 'role.permission.granted',
+            'status' => 'success',
+            'resource' => 'Usuario: ' . $nuevoId,
+            'actor' => auditActorDeUsuario($admin),
+            'changes' => [
+                'before' => ['rol' => null, 'permisos' => []],
+                'after' => ['rol' => $rol, 'permisos' => permisosDeRol($rol)],
+            ],
+        ]);
+    }
 
     jsonResponse([
         'ok'      => true,
-        'usuario' => usuarioPublico($stmt->fetch() ?: []),
+        'usuario' => usuarioPublico($creado),
         'mensaje' => 'Usuario creado correctamente.',
     ], 201);
 }
@@ -198,9 +232,65 @@ if (($valores[':activo'] ?? 1) === 0 || (isset($valores[':rol']) && $valores[':r
 
 $stmt = db()->prepare('SELECT `id`, `nombre`, `correo`, `rol`, `activo`, `creado_en` FROM `usuarios` WHERE `id` = :id');
 $stmt->execute([':id' => $objetivoId]);
+$actualizado = $stmt->fetch() ?: [];
+
+auditRegistrar([
+    'category' => AUDIT_CATEGORIA_APLICACION,
+    'action' => 'record.updated',
+    'status' => 'success',
+    'resource' => 'Usuario: ' . $objetivoId,
+    'actor' => auditActorDeUsuario($admin),
+    'changes' => [
+        'before' => [
+            'nombre' => (string) ($objetivo['nombre'] ?? ''),
+            'correo' => (string) ($objetivo['correo'] ?? ''),
+            'rol' => (string) ($objetivo['rol'] ?? ''),
+            'activo' => (int) ($objetivo['activo'] ?? 1) === 1,
+        ],
+        'after' => [
+            'nombre' => (string) ($actualizado['nombre'] ?? ''),
+            'correo' => (string) ($actualizado['correo'] ?? ''),
+            'rol' => (string) ($actualizado['rol'] ?? ''),
+            'activo' => (int) ($actualizado['activo'] ?? 1) === 1,
+        ],
+    ],
+]);
+
+if (isset($valores[':rol']) && $valores[':rol'] !== $objetivo['rol']) {
+    $permisosAntes = permisosDeRol((string) $objetivo['rol']);
+    $permisosDespues = permisosDeRol((string) $valores[':rol']);
+
+    auditRegistrar([
+        'category' => AUDIT_CATEGORIA_SEGURIDAD,
+        'action' => count($permisosDespues) >= count($permisosAntes)
+            ? 'role.permission.granted'
+            : 'role.permission.revoked',
+        'status' => 'success',
+        'resource' => 'Usuario: ' . $objetivoId,
+        'actor' => auditActorDeUsuario($admin),
+        'changes' => [
+            'before' => ['rol' => (string) $objetivo['rol'], 'permisos' => $permisosAntes],
+            'after' => ['rol' => (string) $valores[':rol'], 'permisos' => $permisosDespues],
+        ],
+    ]);
+}
+
+if (isset($valores[':activo']) && (int) $valores[':activo'] !== (int) $objetivo['activo']) {
+    auditRegistrar([
+        'category' => AUDIT_CATEGORIA_SEGURIDAD,
+        'action' => (int) $valores[':activo'] === 1 ? 'role.permission.granted' : 'role.permission.revoked',
+        'status' => 'success',
+        'resource' => 'Usuario: ' . $objetivoId,
+        'actor' => auditActorDeUsuario($admin),
+        'changes' => [
+            'before' => ['activo' => (int) $objetivo['activo'] === 1],
+            'after' => ['activo' => (int) $valores[':activo'] === 1],
+        ],
+    ]);
+}
 
 jsonResponse([
     'ok'      => true,
-    'usuario' => usuarioPublico($stmt->fetch() ?: []),
+    'usuario' => usuarioPublico($actualizado),
     'mensaje' => 'Usuario actualizado correctamente.',
 ]);

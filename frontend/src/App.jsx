@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, useCallback } from 'react'
+import { useLayoutEffect, useState, useCallback, useEffect } from 'react'
 import HomePanel from './views/HomePanel.jsx'
 import LoginPanel from './views/LoginPanel.jsx'
 import RegisterPanel from './views/RegisterPanel.jsx'
@@ -13,6 +13,7 @@ import TesoreriaView from './views/TesoreriaView.jsx'
 import GestionUsuarios from './components/GestionUsuarios.jsx'
 import ConfiguracionQrView from './views/ConfiguracionQrView.jsx'
 import TiposAportesAdmin from './views/TiposAportesAdmin.jsx'
+import AuditoriaOSIView from './views/AuditoriaOSIView.jsx'
 import { CursorRippleOverlay } from './components/Effects.jsx'
 import { AuthProvider, useAuth } from './context/AuthContext.jsx'
 import { NotificacionesProvider } from './context/NotificacionesContext.jsx'
@@ -23,7 +24,9 @@ import {
   PERMISO_VER_CONTABILIDAD,
   PERMISO_GESTIONAR_USUARIOS,
   PERMISO_GESTIONAR_MULTAS,
+  PERMISO_VER_AUDITORIA,
 } from './services/permisosService.js'
+import { registrarAccesoDenegado } from './services/auditService.js'
 
 /**
  * Envoltura de la aplicación: monta los proveedores de sesión y DRM y decide
@@ -72,10 +75,23 @@ function AppShell() {
     usuarios: [PERMISO_GESTIONAR_USUARIOS],
     'configuracion-qr': [PERMISO_GESTIONAR_DRM],
     'tipos-aportes': [PERMISO_GESTIONAR_DRM],
+    auditoria: [PERMISO_VER_AUDITORIA],
   }
   const accesoPermitido = !ACCESO_VISTA[vista]
     || ACCESO_VISTA[vista].some((permiso) => puede(permiso))
-  const accesoDenegado = Boolean(ACCESO_VISTA[vista]) && Boolean(usuario) && !accesoPermitido
+  const accesoDenegado = Boolean(ACCESO_VISTA[vista])
+    && !accesoPermitido
+    && (Boolean(usuario) || vista === 'auditoria')
+
+  /**
+   * Un intento de abrir la Auditoría OSI sin el rol correspondiente se
+   * bloquea en la navegación y, además, el backend registra el evento
+   * `audit.access.denied` (status `denied`) con el rol real del actor.
+   */
+  useEffect(() => {
+    if (vista !== 'auditoria' || accesoPermitido) return
+    registrarAccesoDenegado('Módulo de Auditoría OSI')
+  }, [vista, accesoPermitido])
 
   /**
    * Navega a la vista de perfil, opcionalmente a una de sus secciones.
@@ -134,7 +150,7 @@ function AppShell() {
             Acceso Denegado
           </h1>
           <p className={`font-mono text-xs leading-relaxed ${dark ? 'text-slate-400' : 'text-[#294669]/70'}`}>
-            Su rol no tiene permiso para acceder a esta vista financiera.
+            Su rol no tiene permiso para acceder a esta sección. El intento quedó registrado en la auditoría de seguridad.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
             {puede(PERMISO_GESTIONAR_USUARIOS) && (
@@ -221,6 +237,10 @@ function AppShell() {
 
       {vista === 'tipos-aportes' && usuario && accesoPermitido && (
         <TiposAportesAdmin dark={dark} onNavigate={setVista} onToggleTheme={toggleTheme} />
+      )}
+
+      {vista === 'auditoria' && usuario && accesoPermitido && (
+        <AuditoriaOSIView dark={dark} onNavigate={setVista} onToggleTheme={toggleTheme} />
       )}
 
       {(vista === 'home' || vista === 'login' || vista === 'register') && (

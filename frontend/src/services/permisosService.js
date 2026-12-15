@@ -33,6 +33,7 @@ export const PERMISO_GESTIONAR_CAJA_CHICA = 'caja_chica:gestionar';
 export const PERMISO_GESTIONAR_USUARIOS = 'usuarios:gestionar';
 export const PERMISO_GESTIONAR_DRM = 'drm:gestionar';
 export const PERMISO_VER_ESTADISTICAS = 'estadisticas:ver';
+export const PERMISO_VER_AUDITORIA = 'auditoria:ver';
 
 /**
  * Permisos que TODOS los roles tienen, sea cual sea su rol: lectura de la
@@ -60,6 +61,7 @@ const PERMISOS_POR_ROL = {
   [ROL_OSI]: [
     PERMISO_GESTIONAR_USUARIOS,
     PERMISO_VER_ESTADISTICAS,
+    PERMISO_VER_AUDITORIA,
   ],
   [ROL_ADMIN]: [
     PERMISO_GESTIONAR_DRM,
@@ -88,7 +90,7 @@ export const DESCRIPCIONES_ROL = {
   [ROL_CAJA_CHICA]:
     'Todo lo del rol Lectura, más el registro de aportes del Anexo II y el panel de ingresos y egresos menores de caja chica.',
   [ROL_OSI]:
-    'Oficial de Seguridad: alta, edición, baja lógica y carga masiva de cuentas de socios.',
+    'Oficial de Seguridad: alta, edición, baja lógica y carga masiva de cuentas de socios, más la auditoría inmutable del sistema.',
   [ROL_ADMIN]:
     'Control total del sistema, catálogo de tipos de aporte y control exclusivo del DRM. La gestión de usuarios corresponde al rol OSI.',
 };
@@ -154,6 +156,7 @@ export function matrizDePermisos() {
       PERMISO_GESTIONAR_USUARIOS,
       PERMISO_GESTIONAR_DRM,
       PERMISO_VER_ESTADISTICAS,
+      PERMISO_VER_AUDITORIA,
     ],
   };
 }
