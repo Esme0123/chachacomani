@@ -26,13 +26,20 @@ export default function Header({ dark, onNavigate, onToggleTheme, onIrAPerfil })
   }
 
   const irABiblioteca = (card) => {
-    const destino = card.title === 'Reglamento Interno'
-      ? 'reglamento'
-      : card.title === 'Estatuto Orgánico'
-        ? 'estatuto'
-        : 'en-desarrollo'
+    const destino = card.vista
+      ? card.vista
+      : card.title === 'Reglamento Interno'
+        ? 'reglamento'
+        : card.title === 'Estatuto Orgánico'
+          ? 'estatuto'
+          : 'en-desarrollo'
     cerrarTodo(destino)
   }
+
+  const bibliotecaOrdenada = useMemo(
+    () => [...CARDS].sort((a, b) => Number(Boolean(a.enDesarrollo)) - Number(Boolean(b.enDesarrollo))),
+    []
+  )
 
   /**
    * Paneles de gestión que le corresponden al socio según su rol. Se construyen
@@ -158,7 +165,7 @@ export default function Header({ dark, onNavigate, onToggleTheme, onIrAPerfil })
                 <div className="px-3 py-2 font-mono text-[10px] tracking-widest text-[#48B3AF]">
                   DOCUMENTOS NORMATIVOS
                 </div>
-                {CARDS.map(card => (
+                {bibliotecaOrdenada.map(card => (
                   <button
                     key={card.id}
                     onClick={() => irABiblioteca(card)}
@@ -171,7 +178,7 @@ export default function Header({ dark, onNavigate, onToggleTheme, onIrAPerfil })
                       {card.icon}
                     </span>
                     <span className={`flex-1 min-w-0 font-display font-semibold text-sm leading-tight ${dark ? 'text-white' : 'text-[#0D0B61]'}`}>
-                      {card.title}
+                      {card.navTitle || card.title}
                     </span>
                     <span className={`font-mono text-[10px] shrink-0 ${dark ? 'text-[#476EAE]' : 'text-[#294669]'}`}>
                       {card.enDesarrollo === true ? '🚧' : '📜'}
@@ -289,14 +296,14 @@ export default function Header({ dark, onNavigate, onToggleTheme, onIrAPerfil })
               </button>
               {bibliotecaMovil && (
                 <div className="mt-1 space-y-1 pl-3">
-                  {CARDS.map(card => (
+                  {bibliotecaOrdenada.map(card => (
                     <button
                       key={card.id}
                       onClick={() => irABiblioteca(card)}
                       className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg font-display text-sm text-left transition-colors ${dark ? 'text-slate-200 hover:bg-[#294669]/50' : 'text-[#0D0B61] hover:bg-[#294669]/10'}`}
                     >
                       <span className="text-base" style={{ color: card.color }}>{card.icon}</span>
-                      <span className="flex-1 min-w-0 leading-tight">{card.title}</span>
+                      <span className="flex-1 min-w-0 leading-tight">{card.navTitle || card.title}</span>
                       <span className="font-mono text-[10px] shrink-0">
                         {card.enDesarrollo === true ? '🚧' : '📜'}
                       </span>

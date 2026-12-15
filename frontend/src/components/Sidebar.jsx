@@ -29,7 +29,11 @@ export default function Sidebar({
   cambiandoDrm = false,
   tema = temaReglamento,
   strings,
-  tieneAnexos = true
+  tieneAnexos = true,
+  partes = null,
+  activeParteId = null,
+  onSelectParte = null,
+  sidebarSubheader = null,
 }) {
   const getChapterIcon = (num) => {
     if (num <= 3) return <Scale className={`w-4 h-4 ${tema.iconoCapitulo}`} />;
@@ -42,9 +46,12 @@ export default function Sidebar({
   };
 
   const etiquetaCapitulo = (cap) => {
+    if (cap.etiquetaSidebar) return cap.etiquetaSidebar;
     if (strings?.capituloEtiqueta) return strings.capituloEtiqueta(cap);
     return cap.numero_romano === 'D.F.' ? 'DISP. FINALES' : `CAPÍTULO ${cap.numero_romano}`;
   };
+
+  const tienePartes = Array.isArray(partes) && partes.length > 0;
 
   const sidebarContent = (
     <div className="h-full flex flex-col bg-cream-50 dark:bg-navy-800 border-r border-sand-300 dark:border-slate-700/60 w-80 select-none">
@@ -67,34 +74,55 @@ export default function Sidebar({
 
       {/* Selector de Sección Principal */}
       <div className="p-3 border-b border-sand-300 dark:border-slate-800/60 bg-cream-100 dark:bg-navy-950/60">
-        <div className={`grid p-1 bg-cream-300/70 dark:bg-navy-800/80 rounded-xl ${tieneAnexos ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5`}>
-          <button
-            onClick={() => {
-              setSelectedTab('capitulos');
-              onCloseMobile();
-            }}
-            className={`py-1.5 text-xs font-semibold rounded-lg transition-all ${
-              selectedTab === 'capitulos'
-                ? tema.selectorActivo
-                : 'text-ink-muted dark:text-slate-400 hover:text-ink dark:hover:text-white'
-            }`}
-          >
-            {strings?.sidebarCapitulos || '21 Capítulos'}
-          </button>
-          {tieneAnexos && strings?.sidebarAnexos && (
-            <button
-              onClick={() => {
-                setSelectedTab('anexos');
-                onCloseMobile();
-              }}
-              className={`py-1.5 text-xs font-semibold rounded-lg transition-all ${
-                selectedTab === 'anexos'
-                  ? tema.selectorActivo
-                  : 'text-ink-muted dark:text-slate-400 hover:text-ink dark:hover:text-white'
-              }`}
-            >
-              {strings.sidebarAnexos}
-            </button>
+        <div className={`grid p-1 bg-cream-300/70 dark:bg-navy-800/80 rounded-xl ${tienePartes || tieneAnexos ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5`}>
+          {tienePartes ? (
+            partes.map((parte) => (
+              <button
+                key={parte.id}
+                onClick={() => {
+                  onSelectParte?.(parte.id);
+                  onCloseMobile();
+                }}
+                className={`py-1.5 px-2 text-xs font-semibold rounded-lg transition-all truncate ${
+                  activeParteId === parte.id
+                    ? tema.selectorActivo
+                    : 'text-ink-muted dark:text-slate-400 hover:text-ink dark:hover:text-white'
+                }`}
+              >
+                {parte.sidebarTabLabel || parte.tabLabel}
+              </button>
+            ))
+          ) : (
+            <>
+              <button
+                onClick={() => {
+                  setSelectedTab('capitulos');
+                  onCloseMobile();
+                }}
+                className={`py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                  selectedTab === 'capitulos'
+                    ? tema.selectorActivo
+                    : 'text-ink-muted dark:text-slate-400 hover:text-ink dark:hover:text-white'
+                }`}
+              >
+                {strings?.sidebarCapitulos || '21 Capítulos'}
+              </button>
+              {tieneAnexos && strings?.sidebarAnexos && (
+                <button
+                  onClick={() => {
+                    setSelectedTab('anexos');
+                    onCloseMobile();
+                  }}
+                  className={`py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                    selectedTab === 'anexos'
+                      ? tema.selectorActivo
+                      : 'text-ink-muted dark:text-slate-400 hover:text-ink dark:hover:text-white'
+                  }`}
+                >
+                  {strings.sidebarAnexos}
+                </button>
+              )}
+            </>
           )}
         </div>
 
@@ -136,7 +164,7 @@ export default function Sidebar({
         {selectedTab === 'capitulos' || !tieneAnexos ? (
           <>
             <div className="px-2 py-1 text-[11px] font-semibold text-ink-muted dark:text-slate-400 uppercase tracking-wider">
-              {strings?.sidebarSubheader || 'Estructura Normativa (Arts. 1 - 105)'}
+              {sidebarSubheader || strings?.sidebarSubheader || 'Estructura Normativa (Arts. 1 - 105)'}
             </div>
             {capitulos.map((cap) => {
               const isSelected = selectedCapituloId === cap.id;
@@ -161,12 +189,14 @@ export default function Sidebar({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between text-[11px] text-ink-muted dark:text-slate-400 font-mono">
                       <span>{etiquetaCapitulo(cap)}</span>
-                      <span className="text-[10px] bg-cream-200 dark:bg-navy-800 px-1.5 py-0.5 rounded text-ink-muted dark:text-slate-500">
-                        {cap.articulos && cap.articulos.length > 1
-                          ? `Arts. ${cap.articulos[0].numero} - ${cap.articulos[cap.articulos.length - 1].numero} (${cap.articulos.length})`
-                          : cap.articulos && cap.articulos.length === 1
-                            ? `Art. ${cap.articulos[0].numero} (1)`
-                            : null}
+                      <span className="text-[10px] bg-cream-200 dark:bg-navy-800 px-1.5 py-0.5 rounded text-ink-muted dark:text-slate-400 shrink-0 ml-1">
+                        {cap.rangoLabel
+                          ? cap.rangoLabel
+                          : cap.articulos && cap.articulos.length > 1
+                            ? `Arts. ${cap.articulos[0].numero} - ${cap.articulos[cap.articulos.length - 1].numero} (${cap.articulos.length})`
+                            : cap.articulos && cap.articulos.length === 1
+                              ? `Art. ${cap.articulos[0].numero} (1)`
+                              : null}
                       </span>
                     </div>
                     <p className={`text-xs line-clamp-2 mt-0.5 ${isSelected ? tema.capituloTituloSel : 'text-slate-600 dark:text-slate-200'}`}>

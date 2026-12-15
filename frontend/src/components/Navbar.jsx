@@ -30,7 +30,10 @@ export default function Navbar({
   cambiandoDrm = false,
   tema = temaReglamento,
   strings,
-  tieneAnexos = true
+  tieneAnexos = true,
+  partes = null,
+  activeParteId = null,
+  onSelectParte = null,
 }) {
   return (
     <header className="sticky top-0 z-40 w-full border-b border-sand-300/70 dark:border-slate-700/60 bg-cream-50/85 dark:bg-navy-800/85 backdrop-blur-md transition-colors duration-500">
@@ -102,27 +105,45 @@ export default function Navbar({
 
             {/* Pestañas de Vista */}
             <div className="hidden sm:flex items-center bg-cream-100 dark:bg-navy-800 p-1 rounded-xl border border-sand-300 dark:border-slate-700 text-xs font-medium">
-              <button
-                onClick={() => setSelectedTab('capitulos')}
-                className={`px-3 py-1 rounded-lg transition-all ${
-                  selectedTab === 'capitulos'
-                    ? tema.tabActiva
-                    : `text-ink-muted dark:text-slate-300 ${tema.tabHover}`
-                }`}
-              >
-                {strings?.tabCapitulos || 'Artículos (1-105)'}
-              </button>
-              {tieneAnexos && strings?.tabAnexos && (
-                <button
-                  onClick={() => setSelectedTab('anexos')}
-                  className={`px-3 py-1 rounded-lg transition-all ${
-                    selectedTab === 'anexos'
-                      ? tema.tabActiva
-                      : `text-ink-muted dark:text-slate-300 ${tema.tabHover}`
-                  }`}
-                >
-                  {strings.tabAnexos}
-                </button>
+              {Array.isArray(partes) && partes.length > 0 ? (
+                partes.map((parte) => (
+                  <button
+                    key={parte.id}
+                    onClick={() => onSelectParte?.(parte.id)}
+                    className={`px-3 py-1 rounded-lg transition-all whitespace-nowrap ${
+                      activeParteId === parte.id
+                        ? tema.tabActiva
+                        : `text-ink-muted dark:text-slate-300 ${tema.tabHover}`
+                    }`}
+                  >
+                    {parte.tabLabel}
+                  </button>
+                ))
+              ) : (
+                <>
+                  <button
+                    onClick={() => setSelectedTab('capitulos')}
+                    className={`px-3 py-1 rounded-lg transition-all ${
+                      selectedTab === 'capitulos'
+                        ? tema.tabActiva
+                        : `text-ink-muted dark:text-slate-300 ${tema.tabHover}`
+                    }`}
+                  >
+                    {strings?.tabCapitulos || 'Artículos (1-105)'}
+                  </button>
+                  {tieneAnexos && strings?.tabAnexos && (
+                    <button
+                      onClick={() => setSelectedTab('anexos')}
+                      className={`px-3 py-1 rounded-lg transition-all ${
+                        selectedTab === 'anexos'
+                          ? tema.tabActiva
+                          : `text-ink-muted dark:text-slate-300 ${tema.tabHover}`
+                      }`}
+                    >
+                      {strings.tabAnexos}
+                    </button>
+                  )}
+                </>
               )}
             </div>
 

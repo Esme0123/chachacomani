@@ -4,6 +4,7 @@ import LoginPanel from './views/LoginPanel.jsx'
 import RegisterPanel from './views/RegisterPanel.jsx'
 import ReglamentoInternoView from './views/ReglamentoInternoView.jsx'
 import EstatutoOrganicoView from './views/EstatutoOrganicoView.jsx'
+import LeyCooperativasView from './views/LeyCooperativasView.jsx'
 import EnDesarrolloView from './views/EnDesarrolloView.jsx'
 import ProfileView from './views/ProfileView.jsx'
 import CajaChicaView from './views/CajaChicaView.jsx'
@@ -95,9 +96,9 @@ function AppShell() {
   }, [])
 
   // Modo claro/oscuro global: sincroniza la clase 'dark' en <html>.
-  // Las vistas 'reglamento' y 'estatuto' gestionan su propio tema (regímen/claro).
+  // Las vistas 'reglamento', 'estatuto' y 'ley-cooperativas' gestionan su propio tema.
   useLayoutEffect(() => {
-    if (vista !== 'reglamento' && vista !== 'estatuto') {
+    if (vista !== 'reglamento' && vista !== 'estatuto' && vista !== 'ley-cooperativas') {
       const root = document.documentElement
       root.classList.toggle('dark', dark)
     }
@@ -166,6 +167,10 @@ function AppShell() {
 
       {vista === 'estatuto' && (
         <EstatutoOrganicoView onVolver={() => setVista('home')} />
+      )}
+
+      {vista === 'ley-cooperativas' && (
+        <LeyCooperativasView onVolver={() => setVista('home')} />
       )}
 
       {vista === 'en-desarrollo' && (

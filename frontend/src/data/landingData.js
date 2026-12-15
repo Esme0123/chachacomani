@@ -35,6 +35,25 @@ export const CARDS = [
     imagen: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=800&q=80',
     desc: 'Protocolos de seguridad ocupacional, higiene industrial y gestión ambiental responsable.',
   },
+  {
+    id: 7,
+    title: 'Ley General de Cooperativas',
+    navTitle: 'Ley General de Cooperativas (Ley 356)',
+    vista: 'ley-cooperativas',
+    effect: 'electric',
+    enDesarrollo: false,
+    icon: '⚖️',
+    chapter: 'XII Títulos · 215 Arts.',
+    color: '#53a2c7',
+    palette: {
+      primary: '#324e90',
+      secondary: '#53a2c7',
+      accent: '#cfd610',
+      cream: '#f8fdd8',
+    },
+    imagen: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=800&q=80',
+    desc: 'Ley N.º 356 y Decreto Supremo N.º 1995 reglamentario',
+  },
 ]
 
 export const PALETTE = [

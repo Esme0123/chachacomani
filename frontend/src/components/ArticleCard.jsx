@@ -37,7 +37,8 @@ const ArticleCard = forwardRef(function ArticleCard({
     );
   };
 
-  const isSubItem = (line) => /^[a-z]\)|^[I|V|X]+\.|\•|^\d+\./i.test(line.trim());
+  const isSubItem = (line) =>
+    /^(?:[a-z]\)|[a-z]\.\s|(?:I|II|III|IV|V|VI|VII|VIII|IX|X)+\.\s|\•|\d+\.)/.test(line.trim());
 
   return (
     <motion.article
@@ -74,17 +75,19 @@ const ArticleCard = forwardRef(function ArticleCard({
 
       {/* Cabecera del Artículo */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-sand-300/60 dark:border-navy-800">
-        <div className="flex items-center gap-3">
-          <div className={`w-10 h-10 rounded-xl border-2 flex items-center justify-center font-bold text-sm font-display shadow-gold-glow/30 ${tema.numeroChip}`}>
+        <div className="flex items-center gap-3 min-w-0">
+          <div className={`min-w-[2.5rem] px-2 h-10 shrink-0 rounded-xl border-2 flex items-center justify-center font-bold text-sm font-display shadow-gold-glow/30 ${tema.numeroChip}`}>
             {article.numero}
           </div>
-          <div>
+          <div className="min-w-0">
             <span className={`text-[11px] font-bold tracking-widest uppercase font-sans ${tema.etiquetaArticulo}`}>
-              Artículo {article.numero}
+              {article.etiquetaNumero || `Artículo ${article.numero}`}
             </span>
-            <h3 className="font-serif text-base md:text-lg font-semibold text-ink dark:text-slate-100 leading-snug mt-0.5">
-              {highlightSearch(article.denominacion, searchTerm)}
-            </h3>
+            {article.denominacion && (
+              <h3 className="font-serif text-base md:text-lg font-semibold text-ink dark:text-slate-100 leading-snug mt-0.5">
+                {highlightSearch(article.denominacion, searchTerm)}
+              </h3>
+            )}
           </div>
         </div>
 
@@ -117,9 +120,9 @@ const ArticleCard = forwardRef(function ArticleCard({
               Eliminar
             </button>
           )}
-          <div className="flex items-center gap-2 text-xs text-ink-muted dark:text-slate-400 bg-cream-100 dark:bg-navy-800/80 px-2.5 py-1 rounded-lg border border-sand-300/60 dark:border-navy-700">
-            <Scale className={`w-3.5 h-3.5 ${tema.capBadgeIcono}`} />
-            <span className="font-mono">Cap. {chapterRoman}</span>
+          <div className="flex items-center gap-2 text-xs text-ink-muted dark:text-slate-300 bg-cream-100 dark:bg-navy-800/80 px-2.5 py-1 rounded-lg border border-sand-300/60 dark:border-navy-700">
+            <Scale className={`w-3.5 h-3.5 shrink-0 ${tema.capBadgeIcono}`} />
+            <span className="font-mono">{article.etiquetaUbicacion || `Cap. ${chapterRoman}`}</span>
           </div>
         </div>
       </div>

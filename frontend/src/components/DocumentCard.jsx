@@ -5,8 +5,18 @@ export default function DocumentCard({ card, dark, onNavigate }) {
   const [hovered, setHovered] = useState(false)
   const esReglamento = card.title === 'Reglamento Interno'
   const esEstatuto = card.title === 'Estatuto Orgánico'
-  const esDocumentoOficial = card.enDesarrollo === false || esReglamento || esEstatuto
-  const abrir = () => onNavigate(esReglamento ? 'reglamento' : esEstatuto ? 'estatuto' : 'en-desarrollo')
+  const esLeyCooperativas = card.vista === 'ley-cooperativas' || card.title === 'Ley General de Cooperativas'
+  const esDocumentoOficial = card.enDesarrollo === false || esReglamento || esEstatuto || esLeyCooperativas
+  const abrir = () =>
+    onNavigate(
+      esReglamento
+        ? 'reglamento'
+        : esEstatuto
+          ? 'estatuto'
+          : esLeyCooperativas
+            ? 'ley-cooperativas'
+            : 'en-desarrollo'
+    )
 
   const contenido = (
     <div
@@ -37,7 +47,11 @@ export default function DocumentCard({ card, dark, onNavigate }) {
           {/* Title */}
           <h3
             className="font-display font-bold text-center text-[15px] leading-tight"
-            style={{ color: dark ? (card.featured ? '#F6FF99' : '#ffffff') : '#0D0B61' }}
+            style={{
+              color: esLeyCooperativas
+                ? (dark ? '#f8fdd8' : '#324e90')
+                : (dark ? (card.featured ? '#F6FF99' : '#ffffff') : '#0D0B61'),
+            }}
           >
             {card.title}
             {card.featured && (
@@ -49,16 +63,24 @@ export default function DocumentCard({ card, dark, onNavigate }) {
 
           {/* Desc (carbón oscuro en modo claro) */}
           <p className="text-[11px] text-center leading-relaxed"
-            style={{ color: dark ? 'rgba(167,227,153,0.72)' : '#334155' }}>
+            style={{
+              color: esLeyCooperativas
+                ? (dark ? '#f8fdd8cc' : '#324e90')
+                : (dark ? 'rgba(167,227,153,0.72)' : '#334155'),
+            }}>
             {card.desc}
           </p>
 
-          {/* Chapter badge (ámbar constrastado en modo claro) */}
+          {/* Chapter badge (ámbar constrastado en modo claro, o tonos #324e90 / #53a2c7 para Ley 356) */}
           <div
             className={`px-3 py-0.5 rounded-full font-mono text-[11px] transition-all duration-300 ${
-              dark
-                ? 'bg-[#E4D329]/15 text-[#E4D329] border border-[#E4D329]/50'
-                : 'bg-amber-100 text-amber-900 border border-amber-300 font-bold'
+              esLeyCooperativas
+                ? (dark
+                    ? 'bg-[#324e90]/70 text-[#f8fdd8] border border-[#53a2c7]/70 font-semibold'
+                    : 'bg-[#324e90]/10 text-[#324e90] border border-[#53a2c7] font-bold')
+                : (dark
+                    ? 'bg-[#E4D329]/15 text-[#E4D329] border border-[#E4D329]/50'
+                    : 'bg-amber-100 text-amber-900 border border-amber-300 font-bold')
             }`}
           >
             {card.chapter}
@@ -69,14 +91,24 @@ export default function DocumentCard({ card, dark, onNavigate }) {
             className="relative w-full rounded-lg overflow-hidden transition-all duration-300"
             style={{
               height: hovered ? 56 : 40,
-              background: `linear-gradient(135deg, ${card.color}12, ${card.color}22)`,
+              background: esLeyCooperativas
+                ? 'linear-gradient(135deg, rgba(50,78,144,0.16), rgba(83,162,199,0.28))'
+                : `linear-gradient(135deg, ${card.color}12, ${card.color}22)`,
             }}
           >
             {hovered && <RippleOverlay x={50} y={50} ringColor={`${card.color}60`} />}
             <div className="absolute inset-0 flex items-center justify-center">
               <div
                 className="w-8 h-8 rounded font-display font-bold text-xs flex items-center justify-center"
-                style={{ border: `1px solid ${card.color}66`, color: card.color }}
+                style={
+                  esLeyCooperativas
+                    ? {
+                        border: '1px solid #53a2c7',
+                        background: dark ? '#324e90' : '#f8fdd8',
+                        color: dark ? '#f8fdd8' : '#324e90',
+                      }
+                    : { border: `1px solid ${card.color}66`, color: card.color }
+                }
               >
                 {String(card.id).padStart(2, '0')}
               </div>
@@ -85,13 +117,20 @@ export default function DocumentCard({ card, dark, onNavigate }) {
 
           {/* Ver button (alta legibilidad en modo claro) */}
           <button
-            onClick={abrir}
+            onClick={(e) => {
+              e.stopPropagation()
+              abrir()
+            }}
             className={`w-full py-2 rounded-lg font-display text-sm tracking-wider transition-all duration-300 ${
-              dark
-                ? 'font-semibold'
-                : 'border-2 border-[#0D0B61] text-[#0D0B61] bg-slate-50 hover:bg-[#0D0B61] hover:text-white font-bold'
+              esLeyCooperativas
+                ? (dark
+                    ? 'font-bold bg-[#324e90] text-[#f8fdd8] border border-[#53a2c7] hover:bg-[#53a2c7] hover:text-[#0f172a]'
+                    : 'font-bold bg-[#324e90] text-[#f8fdd8] border-2 border-[#53a2c7] hover:bg-[#53a2c7] hover:text-[#0f172a]')
+                : (dark
+                    ? 'font-semibold'
+                    : 'border-2 border-[#0D0B61] text-[#0D0B61] bg-slate-50 hover:bg-[#0D0B61] hover:text-white font-bold')
             }`}
-            style={dark ? { background: `${card.color}18`, color: '#E4D329', border: `1px solid ${card.color}55` } : undefined}
+            style={!esLeyCooperativas && dark ? { background: `${card.color}18`, color: '#E4D329', border: `1px solid ${card.color}55` } : undefined}
           >
             Ver
           </button>
@@ -139,21 +178,44 @@ export default function DocumentCard({ card, dark, onNavigate }) {
               </div>
             </div>
 
-            <span className="font-mono text-[10px] tracking-widest text-[#E4D329] border border-[#E4D329]/50 rounded-full px-3 py-1 whitespace-nowrap">
+            <span
+              className={`font-mono text-[10px] tracking-widest rounded-full px-3 py-1 whitespace-nowrap border ${
+                esLeyCooperativas
+                  ? 'text-[#f8fdd8] border-[#53a2c7] bg-[#324e90]/75'
+                  : 'text-[#E4D329] border-[#E4D329]/50'
+              }`}
+            >
               {esDocumentoOficial ? 'DOCUMENTO OFICIAL' : 'SECCIÓN EN DESARROLLO'}
             </span>
             <h3 className="font-display font-bold text-white text-lg leading-tight">{card.title}</h3>
-            <p className="text-[#A7E399] text-xs leading-relaxed opacity-90">
+            <p className={`text-xs leading-relaxed opacity-90 ${esLeyCooperativas ? 'text-[#f8fdd8]' : 'text-[#A7E399]'}`}>
               {esDocumentoOficial
-                ? esEstatuto
-                  ? 'Marco legal disponible en el portal de lectura protegida de la Cooperativa.'
-                  : 'Normativa integral disponible en el portal de lectura protegida de la Cooperativa.'
+                ? esLeyCooperativas
+                  ? 'Ley N.º 356 y Decreto Supremo N.º 1995 disponibles en el portal de lectura protegida.'
+                  : esEstatuto
+                    ? 'Marco legal disponible en el portal de lectura protegida de la Cooperativa.'
+                    : 'Normativa integral disponible en el portal de lectura protegida de la Cooperativa.'
                 : 'Sección en desarrollo. Este documento normativo estará disponible próximamente.'}
             </p>
             <button
-              onClick={abrir}
-              className="px-5 py-2 rounded-lg font-display font-bold text-xs tracking-wider text-[#0D0B61] transition-all hover:scale-105"
-              style={{ background: 'linear-gradient(135deg,#E4D329,#F6FF99)', boxShadow: '0 4px 20px rgba(228,211,41,.45)' }}
+              onClick={(e) => {
+                e.stopPropagation()
+                abrir()
+              }}
+              className={`px-5 py-2 rounded-lg font-display font-bold text-xs tracking-wider transition-all hover:scale-105 ${
+                esLeyCooperativas ? 'text-[#f8fdd8]' : 'text-[#0D0B61]'
+              }`}
+              style={
+                esLeyCooperativas
+                  ? {
+                      background: 'linear-gradient(135deg,#324e90,#53a2c7)',
+                      boxShadow: '0 4px 20px rgba(83,162,199,.45)',
+                    }
+                  : {
+                      background: 'linear-gradient(135deg,#E4D329,#F6FF99)',
+                      boxShadow: '0 4px 20px rgba(228,211,41,.45)',
+                    }
+              }
             >
               {esDocumentoOficial ? 'Ver Documento' : '🚧 En Desarrollo'}
             </button>

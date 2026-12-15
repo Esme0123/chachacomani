@@ -47,11 +47,13 @@ export default function NormativaReaderView({
         tipo,
         tema,
         metadata,
-        capitulos,
+        capitulos: capitulosProp,
+        partes,
         anexos,
         strings,
     } = documento;
 
+    const tienePartes = Array.isArray(partes) && partes.length > 0;
     const tieneAnexos = Array.isArray(anexos) && anexos.length > 0;
 
     // 1. DRM: el estado Activo/Inactivo vive en el servidor (DRMContext) y sólo
@@ -79,11 +81,25 @@ export default function NormativaReaderView({
     });
 
     const [fontSize, setFontSize] = useState(16);
+    const [activeParteId, setActiveParteId] = useState(() => (tienePartes ? partes[0].id : null));
     const [selectedCapituloId, setSelectedCapituloId] = useState(1);
     const [selectedTab, setSelectedTab] = useState('capitulos'); // 'capitulos' | 'anexos'
     const [searchTerm, setSearchTerm] = useState('');
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [showScrollTop, setShowScrollTop] = useState(false);
+
+    const activeParte = useMemo(
+        () => (tienePartes ? (partes.find((p) => p.id === activeParteId) || partes[0]) : null),
+        [tienePartes, partes, activeParteId]
+    );
+    const activeParteIndex = useMemo(
+        () => (tienePartes && activeParte ? partes.findIndex((p) => p.id === activeParte.id) : -1),
+        [tienePartes, partes, activeParte]
+    );
+    const capitulos = useMemo(
+        () => (tienePartes && activeParte ? activeParte.capitulos : capitulosProp) || [],
+        [tienePartes, activeParte, capitulosProp]
+    );
 
     // 3. TTS Hook (El Casquito Minero)
     const tts = useTTS();
@@ -104,7 +120,7 @@ export default function NormativaReaderView({
         tts.stop();
         if (wasActive && selectedTab === 'capitulos') speakChapter();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedCapituloId, selectedTab]);
+    }, [selectedCapituloId, selectedTab, activeParteId]);
 
     // 4. Dark Mode / Warm Cream en <html>
     useEffect(() => {
@@ -140,49 +156,97 @@ export default function NormativaReaderView({
 
     const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
+    const handleSelectParte = (parteId) => {
+        if (parteId === activeParteId) {
+            scrollToTop();
+            return;
+        }
+        setActiveParteId(parteId);
+        setSelectedCapituloId(1);
+        setSelectedTab('capitulos');
+        setSearchTerm('');
+        scrollToTop();
+    };
+
     const currentCapitulo = useMemo(
         () => capitulos.find((c) => c.id === selectedCapituloId) || capitulos[0],
         [capitulos, selectedCapituloId]
     );
 
+    const normalizeText = (value) =>
+        String(value || '')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+
     const filteredArticulos = useMemo(() => {
-        if (!searchTerm.trim()) return currentCapitulo.articulos;
-        const query = searchTerm.toLowerCase();
+        if (!searchTerm.trim()) return currentCapitulo?.articulos || [];
+        const queryRaw = searchTerm.trim().toLowerCase();
+        const queryNorm = normalizeText(queryRaw);
+        const grupos = tienePartes
+            ? partes.flatMap((p) =>
+                  p.capitulos.map((cap) => ({ cap, partePrefix: `${p.id}-` }))
+              )
+            : capitulos.map((cap) => ({ cap, partePrefix: '' }));
+
         const matched = [];
-        capitulos.forEach((cap) => {
+        grupos.forEach(({ cap, partePrefix }) => {
             cap.articulos.forEach((art) => {
+                const numNorm = normalizeText(art.numero);
+                const denomNorm = normalizeText(art.denominacion);
+                const contNorm = normalizeText(art.contenido);
+                const etiqNumNorm = normalizeText(art.etiquetaNumero);
+                const etiqUbNorm = normalizeText(art.etiquetaUbicacion);
+
                 if (
-                    art.denominacion.toLowerCase().includes(query) ||
-                    art.contenido.toLowerCase().includes(query) ||
-                    `artículo ${art.numero}`.includes(query) ||
-                    `art ${art.numero}`.includes(query)
+                    denomNorm.includes(queryNorm) ||
+                    contNorm.includes(queryNorm) ||
+                    etiqNumNorm.includes(queryNorm) ||
+                    etiqUbNorm.includes(queryNorm) ||
+                    numNorm === queryNorm ||
+                    `articulo ${numNorm}`.includes(queryNorm) ||
+                    `art ${numNorm}`.includes(queryNorm) ||
+                    `art. ${numNorm}`.includes(queryNorm)
                 ) {
-                    matched.push({ ...art, capituloRomano: cap.numero_romano, capituloId: cap.id });
+                    matched.push({
+                        ...art,
+                        capituloRomano: cap.numero_romano,
+                        capituloTitulo: cap.titulo,
+                        capituloId: cap.id,
+                        partePrefix,
+                    });
                 }
             });
         });
         return matched;
-    }, [searchTerm, currentCapitulo, capitulos]);
+    }, [searchTerm, currentCapitulo, capitulos, tienePartes, partes]);
+
+    const formatArticleSpeech = (a) =>
+        [a.etiquetaNumero || `Artículo ${a.numero}`, a.denominacion, a.contenido]
+            .filter(Boolean)
+            .join('. ');
 
     const speakChapter = () => {
+        if (!currentCapitulo) return;
+        const prefix = activeParte ? `${activeParte.id}-` : '';
         const segments = [
             {
-                text: `Capítulo ${currentCapitulo.numero_romano}. ${currentCapitulo.titulo}. ${currentCapitulo.descripcion || ''}`,
-                id: `cap-${currentCapitulo.id}`
+                text: `${currentCapitulo.tituloPadre ? `${currentCapitulo.tituloPadre}. ` : ''}${currentCapitulo.etiquetaSidebar || `Capítulo ${currentCapitulo.numero_romano}`}. ${currentCapitulo.titulo}. ${currentCapitulo.descripcion || ''}`,
+                id: `cap-${prefix}${currentCapitulo.id}`
             },
             ...currentCapitulo.articulos.map((a) => ({
-                text: `Artículo ${a.numero}. ${a.denominacion}. ${a.contenido}`,
-                id: `art-${currentCapitulo.id}-${a.numero}`
+                text: formatArticleSpeech(a),
+                id: `art-${prefix}${currentCapitulo.id}-${a.numero}`
             }))
         ];
         tts.speakSegments(segments);
     };
 
     // Escuchar un Artículo individual (detiene cualquier lectura previa)
-    const listenArticle = (art, chapterId) => {
-        const readId = `art-${chapterId}-${art.numero}`;
-        const text = `Artículo ${art.numero}. ${art.denominacion}. ${art.contenido}`;
-        tts.speak(text, readId);
+    const listenArticle = (art, chapterId, customReadId) => {
+        const prefix = art.partePrefix ?? (activeParte ? `${activeParte.id}-` : '');
+        const readId = customReadId || `art-${prefix}${chapterId}-${art.numero}`;
+        tts.speak(formatArticleSpeech(art), readId);
     };
 
     // Seguidor de lectura: desplaza automáticamente hacia el elemento en lectura
@@ -193,6 +257,10 @@ export default function NormativaReaderView({
     }, [tts.currentlyReadingId]);
 
     const esUltimoCapitulo = selectedCapituloId >= capitulos.length;
+    const siguienteParte =
+        tienePartes && activeParteIndex >= 0 && activeParteIndex < partes.length - 1
+            ? partes[activeParteIndex + 1]
+            : null;
 
     return (
         <>
@@ -201,7 +269,7 @@ export default function NormativaReaderView({
                 {showSplash && <SplashScreen tema={tema} subtitulo={strings.splashSubtitle} onComplete={() => setShowSplash(false)} />}
             </AnimatePresence>
 
-            <div className={`${tema.rootClass} min-h-screen flex flex-col bg-[#f8f9fa] dark:bg-navy-900 text-ink dark:text-slate-100 transition-colors duration-500`}>
+            <div className={`${tema.rootClass} min-h-screen flex flex-col ${tema.lectorFondo || 'bg-[#f8f9fa] dark:bg-navy-900'} text-ink dark:text-slate-100 transition-colors duration-500`}>
                 {/* Barra de Progreso de Lectura */}
                 <ProgressBar tema={tema} />
 
@@ -244,6 +312,9 @@ export default function NormativaReaderView({
                     tema={tema}
                     strings={strings}
                     tieneAnexos={tieneAnexos}
+                    partes={partes}
+                    activeParteId={activeParte?.id}
+                    onSelectParte={handleSelectParte}
                 />
 
                 {/* Layout Principal */}
@@ -267,6 +338,10 @@ export default function NormativaReaderView({
                         tema={tema}
                         strings={strings}
                         tieneAnexos={tieneAnexos}
+                        partes={partes}
+                        activeParteId={activeParte?.id}
+                        onSelectParte={handleSelectParte}
+                        sidebarSubheader={activeParte?.sidebarSubheader}
                     />
 
                     <main className="flex-1 min-w-0 py-8">
@@ -299,9 +374,15 @@ export default function NormativaReaderView({
                                         </div>
 
                                         <div className="relative z-10 space-y-2">
-                                            <div className={`flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-widest ${isDark ? tema.heroEyebrow : tema.heroEyebrow}`}>
-                                                <Sparkles className="w-3.5 h-3.5" />
-                                                <span>{currentCapitulo.numero_romano === 'D.F.' ? strings.heroEyebrowDF : `${strings.heroEyebrow} ${currentCapitulo.numero_romano}`}</span>
+                                            <div className={`flex flex-wrap items-center gap-2 text-xs font-mono font-bold uppercase tracking-widest ${isDark ? tema.heroEyebrow : tema.heroEyebrow}`}>
+                                                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                                                <span>
+                                                    {currentCapitulo.tituloPadre
+                                                        ? `${currentCapitulo.tituloPadre} · ${currentCapitulo.etiquetaSidebar || currentCapitulo.numero_romano}`
+                                                        : currentCapitulo.numero_romano === 'D.F.'
+                                                            ? strings.heroEyebrowDF
+                                                            : `${strings.heroEyebrow} ${currentCapitulo.numero_romano}`}
+                                                </span>
                                                 <span className={`w-1.5 h-1.5 rounded-full ${isDark ? tema.heroPunto : tema.heroPuntoClaro}`} />
                                                 <span>{currentCapitulo.articulos.length} {strings.palabraArticulos}</span>
                                             </div>
@@ -340,10 +421,11 @@ export default function NormativaReaderView({
                                         {filteredArticulos.length > 0 ? (
                                             filteredArticulos.map((art, idx) => {
                                                 const chapterId = art.capituloId || currentCapitulo.id;
-                                                const readId = `art-${chapterId}-${art.numero}`;
+                                                const prefix = art.partePrefix ?? (activeParte ? `${activeParte.id}-` : '');
+                                                const readId = `art-${prefix}${chapterId}-${art.numero}`;
                                                 return (
                                                     <ArticleCard
-                                                        key={art.id ?? `${chapterId}-${idx}`}
+                                                        key={art.id ?? `${prefix}${chapterId}-${idx}`}
                                                         article={art}
                                                         chapterRoman={art.capituloRomano || currentCapitulo.numero_romano}
                                                         chapterTitle={art.capituloTitulo || currentCapitulo.titulo}
@@ -353,7 +435,7 @@ export default function NormativaReaderView({
                                                         chapterId={chapterId}
                                                         readId={readId}
                                                         isReading={tts.currentlyReadingId === readId}
-                                                        onListenArticle={listenArticle}
+                                                        onListenArticle={(a, cId) => listenArticle(a, cId, readId)}
                                                         onEditar={onEditarArticulo}
                                                         onEliminar={onEliminarArticulo}
                                                         tema={tema}
@@ -412,19 +494,23 @@ export default function NormativaReaderView({
                                                 if (!esUltimoCapitulo) {
                                                     setSelectedCapituloId(selectedCapituloId + 1);
                                                     scrollToTop();
+                                                } else if (siguienteParte) {
+                                                    handleSelectParte(siguienteParte.id);
                                                 } else if (tieneAnexos) {
                                                     setSelectedTab('anexos');
                                                     scrollToTop();
                                                 }
                                             }}
-                                            disabled={esUltimoCapitulo && !tieneAnexos}
+                                            disabled={esUltimoCapitulo && !siguienteParte && !tieneAnexos}
                                             className={`px-4 py-2 text-xs font-bold rounded-xl shadow-sm transition-all flex items-center gap-1 disabled:opacity-30 disabled:pointer-events-none ${tema.botonPrincipal}`}
                                         >
                                             {!esUltimoCapitulo
                                                 ? `${strings.siguienteCapitulo} →`
-                                                : tieneAnexos
-                                                    ? `${strings.verAnexos} →`
-                                                    : strings.finDelDocumento}
+                                                : siguienteParte
+                                                    ? `Ir a ${siguienteParte.tabLabel} →`
+                                                    : tieneAnexos
+                                                        ? `${strings.verAnexos} →`
+                                                        : strings.finDelDocumento}
                                         </button>
                                     </div>
                                 )}

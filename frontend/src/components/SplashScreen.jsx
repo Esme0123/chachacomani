@@ -2,12 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { temaReglamento } from '../theme/lecturaTemas';
 
-export function MinerHelmet({ className = 'w-16 h-16', glow = false }) {
+export function MinerHelmet({ className = 'w-16 h-16', glow = false, glowClass = 'bg-gold-500/40' }) {
   return (
     <div className={`relative ${className}`}>
       {/* Halo de luz cuando la lámpara emite destellos */}
       <div
-        className={`absolute -inset-3 rounded-full bg-gold-500/40 blur-xl ${glow ? 'animate-lamp-flash' : ''}`}
+        className={`absolute -inset-3 rounded-full ${glowClass} blur-xl ${glow ? 'animate-lamp-flash' : ''}`}
       />
       {/* Silueta de Casco Minero vectorizada */}
       <svg viewBox="0 0 64 64" className="w-full h-full relative drop-shadow-lg" fill="none">
@@ -73,10 +73,10 @@ export default function SplashScreen({ onComplete, tema = temaReglamento, subtit
               transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
               className="animate-float-bob"
             >
-              <MinerHelmet className="w-24 h-24" glow />
+              <MinerHelmet className="w-24 h-24" glow glowClass={tema.splashGlow || 'bg-gold-500/40'} />
             </motion.div>
 
-            <p className="mt-6 font-display font-extrabold text-xl md:text-3xl text-ink dark:text-gold-300 tracking-tight">
+            <p className={`mt-6 font-display font-extrabold text-xl md:text-3xl tracking-tight ${tema.splashTitulo || 'text-ink dark:text-gold-300'}`}>
               NORMAS CHACHACOMANÍ
             </p>
             <p className="mt-1 text-xs uppercase tracking-[0.3em] font-semibold text-ink-muted dark:text-slate-400">
